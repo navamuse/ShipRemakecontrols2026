@@ -2545,6 +2545,15 @@ typedef enum {
     // ```c
     // true
     // ```
+    // Whether the control stick moves Link. Off while the quick item wheel is open.
+    // #### `args`
+    // - `*Player`
+    VB_PLAYER_USE_CONTROL_STICK,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
     // #### `args`
     // - `*Player`
     // - `int32_t` (magicArrowType)

@@ -19,6 +19,7 @@
 
 #include "soh/Enhancements/debugger/MessageViewer.h"
 #include "soh/Notification/Notification.h"
+#include "soh/Enhancements/Items/QuickItemWheel.h"
 #include "soh/Enhancements/TimeDisplay/TimeDisplay.h"
 #include "soh/Enhancements/mod_menu.h"
 #include "soh/Network/Anchor/Anchor.h"
@@ -109,6 +110,7 @@ std::shared_ptr<TimeSplits::TimesplitsSettingsWindow> mTimeSplitSettingsWindow;
 std::shared_ptr<PlandomizerWindow> mPlandomizerWindow;
 std::shared_ptr<SohModalWindow> mModalWindow;
 std::shared_ptr<Notification::Window> mNotificationWindow;
+std::shared_ptr<QuickItemWheel::Window> mQuickItemWheelWindow;
 std::shared_ptr<TimeDisplayWindow> mTimeDisplayWindow;
 std::shared_ptr<AnchorRoomWindow> mAnchorRoomWindow;
 
@@ -151,6 +153,7 @@ std::vector<std::shared_ptr<Ship::GuiWindow>> GetAllGuiWindows() {
         mPlandomizerWindow,
         mModalWindow,
         mNotificationWindow,
+        mQuickItemWheelWindow,
         mTimeDisplayWindow,
         mAnchorRoomWindow,
         // Registered outside SohGui.
@@ -266,6 +269,9 @@ void SetupGuiElements() {
     mNotificationWindow = std::make_shared<Notification::Window>(CVAR_WINDOW("Notifications"), "Notifications Window");
     gui->AddGuiWindow(mNotificationWindow);
     mNotificationWindow->Show();
+    mQuickItemWheelWindow = std::make_shared<QuickItemWheel::Window>(CVAR_WINDOW("QuickItemWheel"), "Quick Item Wheel");
+    gui->AddGuiWindow(mQuickItemWheelWindow);
+    mQuickItemWheelWindow->Show();
     mTimeDisplayWindow = std::make_shared<TimeDisplayWindow>(CVAR_WINDOW("TimeDisplayEnabled"), "Additional Timers");
     gui->AddGuiWindow(mTimeDisplayWindow);
     mAnchorRoomWindow = std::make_shared<AnchorRoomWindow>(CVAR_WINDOW("AnchorRoom"), "Anchor Room");
@@ -276,6 +282,7 @@ void Destroy() {
     auto gui = Ship::Context::GetRawInstance()->GetWindow()->GetGui();
     gui->RemoveAllGuiWindows();
 
+    mQuickItemWheelWindow = nullptr;
     mNotificationWindow = nullptr;
     mModalWindow = nullptr;
     mItemTrackerWindow = nullptr;

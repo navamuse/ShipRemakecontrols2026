@@ -2050,6 +2050,10 @@ void Player_ProcessControlStick(PlayState* play, Player* this) {
 
     func_80077D10(&sControlStickMagnitude, &sControlStickAngle, sControlInput);
 
+    if (!GameInteractor_Should(VB_PLAYER_USE_CONTROL_STICK, true, this)) {
+        sControlStickMagnitude = 0.0f;
+    }
+
     sControlStickWorldYaw = Camera_GetInputDirYaw(GET_ACTIVE_CAM(play)) + sControlStickAngle;
 
     this->controlStickDataIndex = (this->controlStickDataIndex + 1) % 4;

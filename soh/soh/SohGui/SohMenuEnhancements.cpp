@@ -909,6 +909,12 @@ void SohMenu::AddMenuEnhancements() {
         .CVar(CVAR_ENHANCEMENT("ItemUnequip"))
         .Options(CheckboxOptions().Tooltip("Allows unequipping items from C-Buttons/D-pad by hovering over an equipped "
                                            "item and pressing the button it's equipped to."));
+    AddWidget(path, "Quick Item Wheel (Remake Style)", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("QuickItemWheel"))
+        .Options(CheckboxOptions().Tooltip(
+            "Hold L to open an item wheel, pick an item with the control stick and release L to equip it to "
+            "C-Down. Link does not move while the wheel is open. Bind the C-Down button to ZR in the controller "
+            "settings to use it like in the remake."));
     AddWidget(path, "Assignable Shields, Tunics and Boots", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("AssignableTunicsAndBoots"))
         .Options(CheckboxOptions().Tooltip("Allows equipping Shields, Tunics and Boots to C-Buttons/D-pad."));
