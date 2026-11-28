@@ -25,10 +25,10 @@
 //   A  acciones / rodar      B  (derecha)             A
 //   B  guardar objeto        A  (abajo)               (reservado, sin función)
 //   X  saltar                Y  (arriba)              (reservado, desactivado)
-//   ZL fijar objetivo        LT                       Z
+//   ZL fijar objetivo        LT                       Z + R (fija el objetivo y levanta el escudo)
 //   ZR usar objeto           RT                       C-Abajo (el único objeto equipado)
 //   L  elegir objeto         LB                       L  (abre el selector rápido)
-//   R  elegir objeto         RB                       R  (escudo; el selector solo usa L)
+//   R  elegir objeto         RB                       L  (abre el selector rápido, igual que LB)
 //   +  menú                  Start                    Start
 //   -  mapa                  Back                     (reservado)
 //   Cruceta arriba           accesorio                D-Arriba
@@ -69,13 +69,14 @@ void ApplyRemakeControlPreset() {
     addButton(BTN_A, SDL_CONTROLLER_BUTTON_B);
     addButton(BTN_B, SDL_CONTROLLER_BUTTON_X);
     addButton(BTN_L, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
-    addButton(BTN_R, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+    addButton(BTN_L, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
     addButton(BTN_START, SDL_CONTROLLER_BUTTON_START);
     addButton(BTN_DUP, SDL_CONTROLLER_BUTTON_DPAD_UP);
     addButton(BTN_DDOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN);
     addButton(BTN_DLEFT, SDL_CONTROLLER_BUTTON_DPAD_LEFT);
     addButton(BTN_CUP, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
     addTrigger(BTN_Z, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+    addTrigger(BTN_R, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
     addTrigger(BTN_CDOWN, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
 
     // Los sticks y la vibración vuelven a sus asignaciones de fábrica.
