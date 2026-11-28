@@ -208,7 +208,7 @@ void Window::Draw() {
     const int count = static_cast<int>(sEntries.size());
 
     // B cancela sin equipar.
-    if (CHECK_BTN_ANY(input->press.button, BTN_B | BTN_DRIGHT)) {
+    if (CHECK_BTN_ALL(input->press.button, BTN_B)) {
         sCancelled = true;
         sWheelOpen = false;
         PlayChime(NA_SE_SY_CANCEL);

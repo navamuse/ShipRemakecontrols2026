@@ -16,24 +16,14 @@
 #include <ship/controller/controldevice/controller/mapping/sdl/SDLAxisDirectionToButtonMapping.h>
 #include <ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h>
 
-#include "soh/Enhancements/game-interactor/GameInteractor.h"
-#include "soh/ShipInit.hpp"
-#include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
 #include "soh/cvar_prefixes.h"
-
-extern "C" {
-#include "z64.h"
-#include "macros.h"
-#include "variables.h"
-extern PlayState* gPlayState;
-}
 
 // Esquema del remake traducido a botones del N64, para un mando con disposición Xbox:
 //
 //   Remake (Switch)          Botón físico (Xbox)      Botón N64
 //   Y  atacar                X  (izquierda)           B
 //   A  acciones / rodar      B  (derecha)             A
-//   B  atrás / guardar       A  (abajo)               "Atrás" en menús y diálogos (D-Derecha virtual -> B)
+//   B  guardar objeto        A  (abajo)               (reservado, sin función)
 //   X  saltar                Y  (arriba)              (reservado, desactivado)
 //   ZL fijar objetivo        LT                       Z
 //   ZR usar objeto           RT                       C-Abajo (el único objeto equipado)
@@ -77,9 +67,6 @@ void ApplyRemakeControlPreset() {
     };
 
     addButton(BTN_A, SDL_CONTROLLER_BUTTON_B);
-    // Botón de abajo = "atrás" del remake. Usa el botón N64 D-Derecha como botón virtual, que RemakeBackButton
-    // convierte en B dentro de los menús y diálogos.
-    addButton(BTN_DRIGHT, SDL_CONTROLLER_BUTTON_A);
     addButton(BTN_B, SDL_CONTROLLER_BUTTON_X);
     addButton(BTN_L, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
     addButton(BTN_R, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
@@ -99,32 +86,5 @@ void ApplyRemakeControlPreset() {
     // El stick derecho pasa a mover la cámara y el selector rápido queda activo.
     CVarSetInteger(CVAR_SETTING("FreeLook.Enabled"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("QuickItemWheel"), 1);
-    CVarSetInteger(CVAR_ENHANCEMENT("RemakeBackButton"), 1);
-
-    // Sin botones amarillos: solo queda visible el botón del objeto equipado (C-Abajo).
-    CVarSetInteger(CVAR_COSMETIC("HUD.CLeftButton.PosType"), HIDDEN);
-    CVarSetInteger(CVAR_COSMETIC("HUD.CRightButton.PosType"), HIDDEN);
     CVarSave();
 }
-
-// Botón de atrás del remake: en menús y diálogos el botón de abajo del mando actúa como B.
-static void RegisterRemakeBackButton() {
-    COND_HOOK(OnGameStateMainStart, CVarGetInteger(CVAR_ENHANCEMENT("RemakeBackButton"), 0), []() {
-        PlayState* play = gPlayState;
-        if (play == nullptr) {
-            return;
-        }
-        if (play->pauseCtx.state == 0 && play->msgCtx.msgMode == 0) {
-            return;
-        }
-        Input* input = &play->state.input[0];
-        if (input->cur.button & BTN_DRIGHT) {
-            input->cur.button |= BTN_B;
-        }
-        if (input->press.button & BTN_DRIGHT) {
-            input->press.button |= BTN_B;
-        }
-    });
-}
-
-static RegisterShipInitFunc initFunc(RegisterRemakeBackButton, { CVAR_ENHANCEMENT("RemakeBackButton") });
