@@ -47,6 +47,9 @@ int sSelected = 0;
 int sLastStickDir = 0;
 float sRepeatTimer = 0.0f;
 float sScroll = 0.0f;
+// Valor real del stick derecho: mientras el selector está abierto se pone a cero para el juego (la cámara no se
+// mueve) y esta copia es la que lee el selector.
+float sRawRightX = 0.0f;
 std::vector<WheelEntry> sEntries;
 
 bool SlotMeetsAge(int slot) {
@@ -308,7 +311,7 @@ void Window::Draw() {
 
     // Mover con el stick izquierdo o el derecho (el que esté más inclinado); al mantenerlo repite.
     const float leftX = input->cur.stick_x;
-    const float rightX = input->cur.right_stick_x;
+    const float rightX = sRawRightX;
     const float stickX = std::fabs(rightX) > std::fabs(leftX) ? rightX : leftX;
     const int dir = stickX > kStickThreshold ? 1 : (stickX < -kStickThreshold ? -1 : 0);
     int step = 0;
@@ -400,6 +403,22 @@ static void RegisterQuickItemWheel() {
     COND_HOOK(ShouldActorUpdate, CVAR_QUICK_WHEEL_VALUE, [](void*, bool* result) {
         if (sWheelOpen) {
             *result = false;
+        }
+    });
+    // El stick derecho elige objetos: se guarda su valor real y el juego lo recibe en cero mientras está abierta,
+    // así la cámara no se mueve detrás del selector.
+    COND_HOOK(OnGameStateMainStart, CVAR_QUICK_WHEEL_VALUE, []() {
+        PlayState* play = gPlayState;
+        if (play == nullptr) {
+            return;
+        }
+        Input* input = &play->state.input[0];
+        sRawRightX = static_cast<float>(input->cur.right_stick_x);
+        if (sWheelOpen) {
+            input->cur.right_stick_x = 0;
+            input->cur.right_stick_y = 0;
+            input->press.right_stick_x = 0;
+            input->press.right_stick_y = 0;
         }
     });
     // Por seguridad el stick tampoco mueve a Link mientras está abierta.
