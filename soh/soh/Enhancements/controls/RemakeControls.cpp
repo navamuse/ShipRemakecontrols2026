@@ -31,7 +31,7 @@
 //   Cruceta derecha          hablar con Navi          C-Arriba
 //   Stick derecho            cámara                   (cámara libre, ya no son botones C)
 void ApplyRemakeControlPreset() {
-    auto deck = Ship::Context::GetInstance()->GetControlDeck();
+    auto deck = Ship::Context::GetRawInstance()->GetControlDeck();
     auto defaults = deck->GetControllerDefaultMappings();
     auto controller = deck->GetControllerByPort(0);
     if (defaults == nullptr || controller == nullptr) {
