@@ -3,12 +3,15 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <ship/Context.h>
 #include <fast/Fast3dGui.h>
+#include <fast/resource/type/Texture.h>
+#include <ship/resource/ResourceManager.h>
 
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <map>
 #include <vector>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -34,6 +37,29 @@ extern void func_808328EC(Player*, u16);
 #define CVAR_QUICK_WHEEL_TARGET_VALUE CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelTarget"), 1)
 
 namespace {
+
+// Devuelve la textura de un icono de objeto. Los iconos normales de SoH se cargan con "loadExact" y se saltan los
+// reemplazos de los paquetes de texturas (por eso se veian borrosos); aqui se cargan una vez permitiendo el paquete
+// y, si no se puede, se usa el icono original.
+ImTextureID ItemIconTexture(const ItemMapEntry& entry) {
+    auto gui = std::dynamic_pointer_cast<Fast::Fast3dGui>(Ship::Context::GetRawInstance()->GetWindow()->GetGui());
+    static std::map<uint32_t, bool> sTried;
+    const std::string hdName = "QIW_" + entry.name;
+    if (!sTried[entry.id]) {
+        sTried[entry.id] = true;
+        auto res = Ship::Context::GetRawInstance()->GetResourceManager()->LoadResource(entry.texturePath, false);
+        if (res != nullptr) {
+            auto tex = std::static_pointer_cast<Fast::Texture>(res);
+            if (tex->ImageData != nullptr) {
+                gui->LoadGuiTexture(hdName, *tex, "", ImVec4(1, 1, 1, 1));
+            }
+        }
+    }
+    if (gui->HasTextureByName(hdName)) {
+        return gui->GetTextureByName(hdName);
+    }
+    return gui->GetTextureByName(entry.name);
+}
 
 constexpr int kAgeReqNone = 9;
 constexpr int kSlotCount = 24;
@@ -301,7 +327,7 @@ static void DrawHudItemSlot(PlayState* play) {
     dl->AddRect(mn, mx, IM_COL32(210, 200, 180, a), box * 0.08f, 0, box * 0.03f);
 
     const float pad = box * 0.12f;
-    dl->AddImage(gui->GetTextureByName(it->second.name), ImVec2(mn.x + pad, mn.y + pad),
+    dl->AddImage(ItemIconTexture(it->second), ImVec2(mn.x + pad, mn.y + pad),
                  ImVec2(mx.x - pad, mx.y - pad), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
 
     const int ammo = GetAmmo(item);
@@ -325,7 +351,7 @@ static void DrawHudItemSlot(PlayState* play) {
             dl->AddRectFilled(amn, amx, IM_COL32(24, 20, 16, static_cast<int>(alpha * 215.0f)), abox * 0.1f);
             dl->AddRect(amn, amx, IM_COL32(210, 200, 180, a), abox * 0.1f, 0, abox * 0.035f);
             const float apad = abox * 0.12f;
-            dl->AddImage(gui->GetTextureByName(accIt->second.name), ImVec2(amn.x + apad, amn.y + apad),
+            dl->AddImage(ItemIconTexture(accIt->second), ImVec2(amn.x + apad, amn.y + apad),
                          ImVec2(amx.x - apad, amx.y - apad), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
         }
     }
@@ -486,7 +512,7 @@ void Window::Draw() {
                     selected ? box * 0.045f : box * 0.02f);
 
         const float pad = half * 0.14f;
-        dl->AddImage(gui->GetTextureByName(itemMapping[sEntries[i].item].name), ImVec2(mn.x + pad, mn.y + pad),
+        dl->AddImage(ItemIconTexture(itemMapping[sEntries[i].item]), ImVec2(mn.x + pad, mn.y + pad),
                      ImVec2(mx.x - pad, mx.y - pad), ImVec2(0, 0), ImVec2(1, 1),
                      selected ? IM_COL32(255, 255, 255, 255) : IM_COL32(255, 255, 255, 190));
 
