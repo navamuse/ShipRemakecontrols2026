@@ -17,6 +17,7 @@
 #include <ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h>
 
 #include "soh/cvar_prefixes.h"
+#include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
 
 // Esquema del remake traducido a botones del N64, para un mando con disposición Xbox:
 //
@@ -87,5 +88,11 @@ void ApplyRemakeControlPreset() {
     // El stick derecho pasa a mover la cámara y el selector rápido queda activo.
     CVarSetInteger(CVAR_SETTING("FreeLook.Enabled"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("QuickItemWheel"), 1);
+
+    // HUD del remake: se ocultan los botones C amarillos y el objeto equipado se dibuja en un recuadro propio.
+    CVarSetInteger(CVAR_ENHANCEMENT("RemakeHud"), 1);
+    CVarSetInteger(CVAR_COSMETIC("HUD.CLeftButton.PosType"), HIDDEN);
+    CVarSetInteger(CVAR_COSMETIC("HUD.CDownButton.PosType"), HIDDEN);
+    CVarSetInteger(CVAR_COSMETIC("HUD.CRightButton.PosType"), HIDDEN);
     CVarSave();
 }

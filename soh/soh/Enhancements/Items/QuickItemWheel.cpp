@@ -24,6 +24,7 @@ extern "C" {
 extern PlayState* gPlayState;
 }
 
+#define CVAR_REMAKE_HUD_VALUE CVarGetInteger(CVAR_ENHANCEMENT("RemakeHud"), 0)
 #define CVAR_QUICK_WHEEL_NAME CVAR_ENHANCEMENT("QuickItemWheel")
 #define CVAR_QUICK_WHEEL_VALUE CVarGetInteger(CVAR_QUICK_WHEEL_NAME, 0)
 // 0 = C-Izquierda, 1 = C-Abajo, 2 = C-Derecha
@@ -151,6 +152,9 @@ static int GetAmmo(uint8_t item) {
         case ITEM_ARROW_FIRE:
         case ITEM_ARROW_ICE:
         case ITEM_ARROW_LIGHT:
+        case ITEM_BOW_ARROW_FIRE:
+        case ITEM_BOW_ARROW_ICE:
+        case ITEM_BOW_ARROW_LIGHT:
             return AMMO(ITEM_BOW);
         default:
             return -1;
@@ -167,8 +171,82 @@ static void DrawCenteredText(ImDrawList* dl, ImFont* font, float size, ImVec2 ce
     DrawShadowedText(dl, font, size, ImVec2(center.x - textSize.x * 0.5f, center.y), color, text);
 }
 
+// Recuadro del objeto equipado arriba a la derecha, como en el HUD del remake: el objeto con su munición,
+// una pestaña "R" encima y la etiqueta "ZR" debajo. Reemplaza a los botones C, que se ocultan.
+static void DrawHudItemSlot(PlayState* play) {
+    if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0) {
+        return;
+    }
+    // Sigue la transparencia del HUD del juego (se oculta en cinemáticas y menús).
+    const float alpha = std::clamp(static_cast<float>(play->interfaceCtx.cDownAlpha) / 255.0f, 0.0f, 1.0f);
+    if (alpha <= 0.0f) {
+        return;
+    }
+
+    const int target = std::clamp(CVAR_QUICK_WHEEL_TARGET_VALUE, 0, 2);
+    uint8_t item = gSaveContext.equips.buttonItems[target + 1];
+    if (item == ITEM_NONE) {
+        return;
+    }
+    uint8_t iconItem = item;
+    if (iconItem >= ITEM_BOW_ARROW_FIRE && iconItem <= ITEM_BOW_ARROW_LIGHT) {
+        iconItem = static_cast<uint8_t>(ITEM_ARROW_FIRE + (iconItem - ITEM_BOW_ARROW_FIRE));
+    }
+    auto it = itemMapping.find(iconItem);
+    if (it == itemMapping.end()) {
+        return;
+    }
+
+    auto gui = std::dynamic_pointer_cast<Fast::Fast3dGui>(Ship::Context::GetRawInstance()->GetWindow()->GetGui());
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImFont* font = ImGui::GetFont();
+
+    const float minSide = std::min(vp->Size.x, vp->Size.y);
+    const float box = minSide * 0.12f;
+    const float margin = minSide * 0.035f;
+    const ImVec2 mn(vp->Pos.x + vp->Size.x - margin - box, vp->Pos.y + margin + box * 0.30f);
+    const ImVec2 mx(mn.x + box, mn.y + box);
+    const int a = static_cast<int>(alpha * 255.0f);
+
+    dl->AddRectFilled(mn, mx, IM_COL32(24, 20, 16, static_cast<int>(alpha * 215.0f)), box * 0.08f);
+    dl->AddRect(mn, mx, IM_COL32(210, 200, 180, a), box * 0.08f, 0, box * 0.03f);
+
+    const float pad = box * 0.12f;
+    dl->AddImage(gui->GetTextureByName(it->second.name), ImVec2(mn.x + pad, mn.y + pad),
+                 ImVec2(mx.x - pad, mx.y - pad), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
+
+    const int ammo = GetAmmo(item);
+    if (ammo >= 0) {
+        char buf[8];
+        snprintf(buf, sizeof(buf), "%d", ammo);
+        const float fs = box * 0.36f;
+        const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, buf);
+        DrawShadowedText(dl, font, fs, ImVec2(mx.x - ts.x - box * 0.06f, mx.y - ts.y - box * 0.04f),
+                         IM_COL32(255, 255, 255, a), buf);
+    }
+
+    // Pestaña "R" arriba: recuerda que L/R eligen el objeto.
+    const float tab = box * 0.26f;
+    const ImVec2 tabMin(mn.x + box * 0.5f - tab * 0.5f, mn.y - tab * 1.15f);
+    dl->AddRectFilled(tabMin, ImVec2(tabMin.x + tab, tabMin.y + tab), IM_COL32(235, 230, 220, a), tab * 0.25f);
+    DrawCenteredText(dl, font, tab * 0.8f, ImVec2(tabMin.x + tab * 0.5f, tabMin.y + tab * 0.08f),
+                     IM_COL32(40, 36, 30, a), "R");
+
+    // Etiqueta "ZR" abajo: el botón que usa el objeto.
+    const float lw = box * 0.46f;
+    const float lh = box * 0.26f;
+    const ImVec2 lblMin(mn.x + box * 0.5f - lw * 0.5f, mx.y + box * 0.10f);
+    dl->AddRectFilled(lblMin, ImVec2(lblMin.x + lw, lblMin.y + lh), IM_COL32(235, 230, 220, a), lh * 0.25f);
+    DrawCenteredText(dl, font, lh * 0.82f, ImVec2(lblMin.x + lw * 0.5f, lblMin.y + lh * 0.06f),
+                     IM_COL32(40, 36, 30, a), "ZR");
+}
+
 void Window::Draw() {
     PlayState* play = gPlayState;
+    if (CVAR_REMAKE_HUD_VALUE) {
+        DrawHudItemSlot(play);
+    }
     if (!CVAR_QUICK_WHEEL_VALUE || !CanOpenWheel(play)) {
         sWheelOpen = false;
         return;
