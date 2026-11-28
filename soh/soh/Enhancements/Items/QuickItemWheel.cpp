@@ -22,6 +22,9 @@ extern "C" {
 #include "variables.h"
 #include "functions.h"
 extern PlayState* gPlayState;
+extern void Inventory_ChangeEquipment(s16, u16);
+extern void Player_SetEquipmentData(PlayState*, Player*);
+extern void func_808328EC(Player*, u16);
 }
 
 #define CVAR_REMAKE_HUD_VALUE CVarGetInteger(CVAR_ENHANCEMENT("RemakeHud"), 0)
@@ -41,6 +44,13 @@ struct WheelEntry {
     uint8_t item;
 };
 
+// Items: objetos (L/R). Accessories: Lupa de la Verdad y máscaras (cruz arriba), como en el remake.
+enum class Mode { Items, Accessories };
+Mode sMode = Mode::Items;
+// Fotogramas pendientes en los que el juego recibe C-Derecha para usar el accesorio recién elegido.
+int sUseAccessoryFrames = 0;
+constexpr int kAccessoryButton = 2; // C-Derecha, oculto en el HUD del remake
+
 bool sWheelOpen = false;
 bool sCancelled = false;
 int sSelected = 0;
@@ -56,7 +66,11 @@ bool SlotMeetsAge(int slot) {
     return gSlotAgeReqs[slot] == kAgeReqNone || gSlotAgeReqs[slot] == gSaveContext.linkAge;
 }
 
-void BuildEntries() {
+bool IsAccessory(uint8_t item) {
+    return item == ITEM_LENS || (item >= ITEM_MASK_KEATON && item <= ITEM_MASK_TRUTH);
+}
+
+void BuildEntries(Mode mode) {
     sEntries.clear();
     for (int slot = 0; slot < kSlotCount; slot++) {
         uint8_t item = gSaveContext.inventory.items[slot];
@@ -64,6 +78,9 @@ void BuildEntries() {
             continue;
         }
         if (!SlotMeetsAge(slot)) {
+            continue;
+        }
+        if (IsAccessory(item) != (mode == Mode::Accessories)) {
             continue;
         }
         if (itemMapping.find(item) == itemMapping.end()) {
@@ -130,6 +147,74 @@ bool CanOpenWheel(PlayState* play) {
         return false;
     }
     return true;
+}
+
+// Nombres en español para el selector (sin acentos: la fuente del menú no los garantiza).
+const char* ItemNameEs(uint8_t item) {
+    switch (item) {
+        case ITEM_STICK: return "Palo Deku";
+        case ITEM_NUT: return "Nuez Deku";
+        case ITEM_BOMB: return "Bombas";
+        case ITEM_BOW: return "Arco de Hadas";
+        case ITEM_ARROW_FIRE: return "Flecha de Fuego";
+        case ITEM_ARROW_ICE: return "Flecha de Hielo";
+        case ITEM_ARROW_LIGHT: return "Flecha de Luz";
+        case ITEM_DINS_FIRE: return "Fuego de Din";
+        case ITEM_SLINGSHOT: return "Honda de Hadas";
+        case ITEM_OCARINA_FAIRY: return "Ocarina de las Hadas";
+        case ITEM_OCARINA_TIME: return "Ocarina del Tiempo";
+        case ITEM_BOMBCHU: return "Bombchus";
+        case ITEM_HOOKSHOT: return "Gancho";
+        case ITEM_LONGSHOT: return "Gancho Largo";
+        case ITEM_FARORES_WIND: return "Viento de Farore";
+        case ITEM_BOOMERANG: return "Bumeran";
+        case ITEM_LENS: return "Lupa de la Verdad";
+        case ITEM_BEAN: return "Frijol Magico";
+        case ITEM_HAMMER: return "Martillo Megaton";
+        case ITEM_NAYRUS_LOVE: return "Amor de Nayru";
+        case ITEM_MASK_KEATON: return "Mascara de Keaton";
+        case ITEM_MASK_SKULL: return "Mascara de Calavera";
+        case ITEM_MASK_SPOOKY: return "Mascara de Terror";
+        case ITEM_MASK_BUNNY: return "Capucha de Conejo";
+        case ITEM_MASK_GORON: return "Mascara de Goron";
+        case ITEM_MASK_ZORA: return "Mascara de Zora";
+        case ITEM_MASK_GERUDO: return "Mascara de Gerudo";
+        case ITEM_MASK_TRUTH: return "Mascara de la Verdad";
+        default: return nullptr;
+    }
+}
+
+const char* DisplayName(uint8_t item) {
+    if (CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 0)) {
+        if (const char* name = ItemNameEs(item)) {
+            return name;
+        }
+    }
+    return SohUtils::GetItemName(item).c_str();
+}
+
+// Cruz abajo: cambia entre las botas que tienes (Kokiri, de Hierro y Voladoras), sin pasar por el menú de pausa.
+void CycleBoots(PlayState* play) {
+    if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 || play->msgCtx.msgMode != 0 ||
+        play->transitionTrigger != TRANS_TRIGGER_OFF || play->csCtx.state != CS_STATE_IDLE) {
+        return;
+    }
+    Player* player = GET_PLAYER(play);
+    if (player->stateFlags1 & (PLAYER_STATE1_INPUT_DISABLED | PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_IN_CUTSCENE |
+                               PLAYER_STATE1_TALKING | PLAYER_STATE1_DEAD) ||
+        player->stateFlags2 & PLAYER_STATE2_OCARINA_PLAYING) {
+        return;
+    }
+    const int current = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS);
+    for (int step = 1; step <= 3; step++) {
+        const int next = ((current - 1 + step) % 3) + 1; // 1 Kokiri, 2 Hierro, 3 Voladoras
+        if (next != current && CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, next - 1)) {
+            Inventory_ChangeEquipment(EQUIP_TYPE_BOOTS, next);
+            Player_SetEquipmentData(play, player);
+            func_808328EC(player, next == EQUIP_VALUE_BOOTS_IRON ? NA_SE_PL_WALK_HEAVYBOOTS : NA_SE_PL_CHANGE_ARMS);
+            return;
+        }
+    }
 }
 
 void PlayChime(uint16_t sfx) {
@@ -229,6 +314,22 @@ static void DrawHudItemSlot(PlayState* play) {
                          IM_COL32(255, 255, 255, a), buf);
     }
 
+    // Accesorio equipado (Lupa de la Verdad o máscara), arriba a la izquierda bajo la barra de magia.
+    {
+        const uint8_t accessory = gSaveContext.equips.buttonItems[kAccessoryButton + 1];
+        auto accIt = itemMapping.find(accessory);
+        if (accessory != ITEM_NONE && accIt != itemMapping.end()) {
+            const float abox = box * 0.74f;
+            const ImVec2 amn(vp->Pos.x + minSide * 0.07f, vp->Pos.y + minSide * 0.22f);
+            const ImVec2 amx(amn.x + abox, amn.y + abox);
+            dl->AddRectFilled(amn, amx, IM_COL32(24, 20, 16, static_cast<int>(alpha * 215.0f)), abox * 0.1f);
+            dl->AddRect(amn, amx, IM_COL32(210, 200, 180, a), abox * 0.1f, 0, abox * 0.035f);
+            const float apad = abox * 0.12f;
+            dl->AddImage(gui->GetTextureByName(accIt->second.name), ImVec2(amn.x + apad, amn.y + apad),
+                         ImVec2(amx.x - apad, amx.y - apad), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
+        }
+    }
+
     // Pestaña "R" arriba: recuerda que L/R eligen el objeto.
     const float tab = box * 0.26f;
     const ImVec2 tabMin(mn.x + box * 0.5f - tab * 0.5f, mn.y - tab * 1.15f);
@@ -256,19 +357,24 @@ void Window::Draw() {
     }
 
     Input* input = &play->state.input[0];
-    const bool held = CHECK_BTN_ALL(input->cur.button, BTN_L);
-    const int target = std::clamp(CVAR_QUICK_WHEEL_TARGET_VALUE, 0, 2);
+    const bool lHeld = CHECK_BTN_ALL(input->cur.button, BTN_L);
+    const bool upHeld = CHECK_BTN_ALL(input->cur.button, BTN_DUP);
+    const int itemTarget = std::clamp(CVAR_QUICK_WHEEL_TARGET_VALUE, 0, 2);
     const float dt = ImGui::GetIO().DeltaTime;
 
-    if (held && !sWheelOpen && !sCancelled) {
-        BuildEntries();
+    // L o R abren los objetos; la cruz arriba abre los accesorios (Lupa de la Verdad y máscaras).
+    if (!sWheelOpen && !sCancelled && (lHeld || upHeld)) {
+        const Mode mode = lHeld ? Mode::Items : Mode::Accessories;
+        BuildEntries(mode);
         if (sEntries.empty()) {
             return;
         }
+        sMode = mode;
         sWheelOpen = true;
         sSelected = 0;
         sLastStickDir = 0;
         sRepeatTimer = 0.0f;
+        const int target = (mode == Mode::Items) ? itemTarget : kAccessoryButton;
         const uint8_t equippedSlot = gSaveContext.equips.cButtonSlots[target];
         for (size_t i = 0; i < sEntries.size(); i++) {
             if (sEntries[i].slot == equippedSlot) {
@@ -278,13 +384,15 @@ void Window::Draw() {
         sScroll = static_cast<float>(sSelected);
     }
 
-    if (!held) {
+    if (!lHeld && !upHeld) {
         sCancelled = false;
     }
 
     if (!sWheelOpen) {
         return;
     }
+    const bool held = (sMode == Mode::Items) ? lHeld : upHeld;
+    const int target = (sMode == Mode::Items) ? itemTarget : kAccessoryButton;
 
     const int count = static_cast<int>(sEntries.size());
 
@@ -300,8 +408,17 @@ void Window::Draw() {
     if (!held) {
         if (sSelected >= 0 && sSelected < count) {
             const WheelEntry& entry = sEntries[sSelected];
-            if (entry.slot != gSaveContext.equips.cButtonSlots[target]) {
-                EquipToButton(play, entry.item, entry.slot, target);
+            if (sMode == Mode::Items) {
+                if (entry.slot != gSaveContext.equips.cButtonSlots[target]) {
+                    EquipToButton(play, entry.item, entry.slot, target);
+                    PlayChime(NA_SE_SY_DECIDE);
+                }
+            } else {
+                // Accesorio: se equipa y se usa al instante; elegir de nuevo el que ya llevas lo quita (Lupa, máscara).
+                if (entry.slot != gSaveContext.equips.cButtonSlots[target]) {
+                    EquipToButton(play, entry.item, entry.slot, target);
+                }
+                sUseAccessoryFrames = 1;
                 PlayChime(NA_SE_SY_DECIDE);
             }
         }
@@ -386,14 +503,14 @@ void Window::Draw() {
 
     // Nombre del objeto elegido.
     if (sSelected >= 0 && sSelected < count) {
-        const std::string& name = SohUtils::GetItemName(sEntries[sSelected].item);
         DrawCenteredText(dl, font, minSide * 0.075f, ImVec2(center.x, center.y + box * 0.95f),
-                         IM_COL32(255, 255, 255, 255), name.c_str());
+                         IM_COL32(255, 255, 255, 255), DisplayName(sEntries[sSelected].item));
     }
 
     // Ayuda de controles.
     DrawCenteredText(dl, font, minSide * 0.034f, ImVec2(center.x, vp->Pos.y + vp->Size.y * 0.88f),
-                     IM_COL32(230, 230, 230, 255), "Stick: Seleccionar     Soltar L o R: Equipar     B: Atras");
+                     IM_COL32(230, 230, 230, 255), sMode == Mode::Items ? "Stick: Seleccionar     Soltar L o R: Equipar     B: Atras"
+                                                  : "Stick: Seleccionar     Soltar cruz arriba: Usar     B: Atras");
 }
 
 } // namespace QuickItemWheel
@@ -413,6 +530,16 @@ static void RegisterQuickItemWheel() {
             return;
         }
         Input* input = &play->state.input[0];
+        // Accesorio recién elegido: el juego recibe C-Derecha un fotograma para usarlo (Lupa, máscara).
+        if (sUseAccessoryFrames > 0) {
+            sUseAccessoryFrames--;
+            input->cur.button |= BTN_CRIGHT;
+            input->press.button |= BTN_CRIGHT;
+        }
+        // Cruz abajo: cambiar de botas.
+        if (!sWheelOpen && CHECK_BTN_ALL(input->press.button, BTN_DDOWN)) {
+            CycleBoots(play);
+        }
         sRawRightX = static_cast<float>(input->cur.right_stick_x);
         if (sWheelOpen) {
             input->cur.right_stick_x = 0;

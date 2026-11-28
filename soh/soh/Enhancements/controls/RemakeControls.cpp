@@ -92,6 +92,7 @@ void ApplyRemakeControlPreset() {
     // HUD del remake: se ocultan los botones C amarillos y el objeto equipado se dibuja en un recuadro propio.
     CVarSetInteger(CVAR_ENHANCEMENT("RemakeHud"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("RemakeMinimapAlwaysOn"), 1);
+    CVarSetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 1);
     CVarSetInteger(CVAR_COSMETIC("HUD.CLeftButton.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.CDownButton.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.CRightButton.PosType"), HIDDEN);
