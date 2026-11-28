@@ -793,6 +793,12 @@ void Minimap_Draw(PlayState* play) {
         !(CVarGetInteger(CVAR_DEVELOPER_TOOLS("DebugEnabled"), 0) || CVarGetInteger(CVAR_CHEAT("MoonJumpOnL"), 0)) ||
         CVarGetInteger(CVAR_DEVELOPER_TOOLS("EnableMapToggle"), 0);
 
+    // Controles del remake: el minimapa queda siempre visible y L ya no lo alterna (L y R abren el selector).
+    if (CVarGetInteger(CVAR_ENHANCEMENT("RemakeMinimapAlwaysOn"), 0)) {
+        enableMapToggle = false;
+        R_MINIMAP_DISABLED = 0;
+    }
+
     if (play->pauseCtx.state < 4) {
         // Minimap margins
         s16 X_Margins_Minimap;

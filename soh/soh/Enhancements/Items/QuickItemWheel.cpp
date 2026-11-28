@@ -306,8 +306,10 @@ void Window::Draw() {
         return;
     }
 
-    // Mover con el stick izquierdo; al mantenerlo repite.
-    const float stickX = input->cur.stick_x;
+    // Mover con el stick izquierdo o el derecho (el que esté más inclinado); al mantenerlo repite.
+    const float leftX = input->cur.stick_x;
+    const float rightX = input->cur.right_stick_x;
+    const float stickX = std::fabs(rightX) > std::fabs(leftX) ? rightX : leftX;
     const int dir = stickX > kStickThreshold ? 1 : (stickX < -kStickThreshold ? -1 : 0);
     int step = 0;
     if (dir == 0) {
@@ -388,7 +390,7 @@ void Window::Draw() {
 
     // Ayuda de controles.
     DrawCenteredText(dl, font, minSide * 0.034f, ImVec2(center.x, vp->Pos.y + vp->Size.y * 0.88f),
-                     IM_COL32(230, 230, 230, 255), "Stick izquierdo: Seleccionar     Soltar L: Equipar     B: Atras");
+                     IM_COL32(230, 230, 230, 255), "Stick: Seleccionar     Soltar L o R: Equipar     B: Atras");
 }
 
 } // namespace QuickItemWheel
