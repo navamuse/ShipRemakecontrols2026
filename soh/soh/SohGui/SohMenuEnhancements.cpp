@@ -9,6 +9,7 @@
 #include <soh/Enhancements/cosmetics/authenticGfxPatches.h>
 #include <soh/Enhancements/TimeDisplay/TimeDisplay.h>
 #include "soh/Enhancements/Restorations/GetItemManipulation.h"
+#include "soh/Enhancements/controls/RemakeControls.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include <ship/Context.h>
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -913,8 +914,17 @@ void SohMenu::AddMenuEnhancements() {
         .CVar(CVAR_ENHANCEMENT("QuickItemWheel"))
         .Options(CheckboxOptions().Tooltip(
             "Hold L to pause the game and open a horizontal item bar. Move with the left stick, release L to "
-            "equip the item to C-Down, or press B to cancel. Bind C-Down to ZR in the controller settings to use "
-            "it like in the remake."));
+            "equip the item to C-Down, or press B to cancel. Use \"Apply Remake Controls\" below to use the "
+            "equipped item with ZR like in the remake."));
+    AddWidget(path, "Apply Remake Controls (Xbox controller)", WIDGET_BUTTON)
+        .Options(
+            ButtonOptions()
+                .Size(Sizes::Inline)
+                .Tooltip(
+                    "Replaces the gamepad bindings with the 2026 remake layout: ZR uses the equipped item, L opens the "
+                    "quick item select, ZL targets, right stick moves the camera and D-pad right talks to Navi. "
+                    "Keyboard bindings are not changed. X (jump) and holding A (run) are reserved and do nothing yet."))
+        .Callback([](WidgetInfo& info) { ApplyRemakeControlPreset(); });
     AddWidget(path, "Assignable Shields, Tunics and Boots", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("AssignableTunicsAndBoots"))
         .Options(CheckboxOptions().Tooltip("Allows equipping Shields, Tunics and Boots to C-Buttons/D-pad."));
