@@ -95,5 +95,9 @@ void ApplyRemakeControlPreset() {
     CVarSetInteger(CVAR_COSMETIC("HUD.CLeftButton.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.CDownButton.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.CRightButton.PosType"), HIDDEN);
+    // C-Arriba es el aviso de Navi, y A/B son los botones verde y azul: el remake no muestra ninguno.
+    CVarSetInteger(CVAR_COSMETIC("HUD.CUpButton.PosType"), HIDDEN);
+    CVarSetInteger(CVAR_COSMETIC("HUD.AButton.PosType"), HIDDEN);
+    CVarSetInteger(CVAR_COSMETIC("HUD.BButton.PosType"), HIDDEN);
     CVarSave();
 }
