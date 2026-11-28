@@ -5,12 +5,16 @@
 #include <fast/Fast3dGui.h>
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
+#include <cstdio>
+#include <string>
 #include <vector>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ShipInit.hpp"
 #include "soh/SohGui/ImGuiUtils.h"
+#include "soh/util.h"
 
 extern "C" {
 #include "z64.h"
@@ -29,7 +33,7 @@ namespace {
 
 constexpr int kAgeReqNone = 9;
 constexpr int kSlotCount = 24;
-constexpr float kStickDeadzone = 40.0f;
+constexpr float kStickThreshold = 30.0f;
 
 struct WheelEntry {
     uint8_t slot;
@@ -37,7 +41,11 @@ struct WheelEntry {
 };
 
 bool sWheelOpen = false;
-int sSelected = -1;
+bool sCancelled = false;
+int sSelected = 0;
+int sLastStickDir = 0;
+float sRepeatTimer = 0.0f;
+float sScroll = 0.0f;
 std::vector<WheelEntry> sEntries;
 
 bool SlotMeetsAge(int slot) {
@@ -129,31 +137,68 @@ void PlayChime(uint16_t sfx) {
 
 namespace QuickItemWheel {
 
+// Munición que se muestra sobre el objeto (-1 si el objeto no usa munición).
+static int GetAmmo(uint8_t item) {
+    switch (item) {
+        case ITEM_STICK:
+        case ITEM_NUT:
+        case ITEM_BOMB:
+        case ITEM_BOW:
+        case ITEM_SLINGSHOT:
+        case ITEM_BOMBCHU:
+        case ITEM_BEAN:
+            return AMMO(item);
+        case ITEM_ARROW_FIRE:
+        case ITEM_ARROW_ICE:
+        case ITEM_ARROW_LIGHT:
+            return AMMO(ITEM_BOW);
+        default:
+            return -1;
+    }
+}
+
+static void DrawShadowedText(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 color, const char* text) {
+    dl->AddText(font, size, ImVec2(pos.x + size * 0.06f, pos.y + size * 0.06f), IM_COL32(0, 0, 0, 220), text);
+    dl->AddText(font, size, pos, color, text);
+}
+
+static void DrawCenteredText(ImDrawList* dl, ImFont* font, float size, ImVec2 center, ImU32 color, const char* text) {
+    ImVec2 textSize = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
+    DrawShadowedText(dl, font, size, ImVec2(center.x - textSize.x * 0.5f, center.y), color, text);
+}
+
 void Window::Draw() {
     PlayState* play = gPlayState;
     if (!CVAR_QUICK_WHEEL_VALUE || !CanOpenWheel(play)) {
         sWheelOpen = false;
-        sSelected = -1;
         return;
     }
 
     Input* input = &play->state.input[0];
     const bool held = CHECK_BTN_ALL(input->cur.button, BTN_L);
     const int target = std::clamp(CVAR_QUICK_WHEEL_TARGET_VALUE, 0, 2);
+    const float dt = ImGui::GetIO().DeltaTime;
 
-    if (held && !sWheelOpen) {
+    if (held && !sWheelOpen && !sCancelled) {
         BuildEntries();
         if (sEntries.empty()) {
             return;
         }
         sWheelOpen = true;
-        sSelected = -1;
+        sSelected = 0;
+        sLastStickDir = 0;
+        sRepeatTimer = 0.0f;
         const uint8_t equippedSlot = gSaveContext.equips.cButtonSlots[target];
         for (size_t i = 0; i < sEntries.size(); i++) {
             if (sEntries[i].slot == equippedSlot) {
                 sSelected = static_cast<int>(i);
             }
         }
+        sScroll = static_cast<float>(sSelected);
+    }
+
+    if (!held) {
+        sCancelled = false;
     }
 
     if (!sWheelOpen) {
@@ -162,6 +207,15 @@ void Window::Draw() {
 
     const int count = static_cast<int>(sEntries.size());
 
+    // B cancela sin equipar.
+    if (CHECK_BTN_ALL(input->press.button, BTN_B)) {
+        sCancelled = true;
+        sWheelOpen = false;
+        PlayChime(NA_SE_SY_CANCEL);
+        return;
+    }
+
+    // Soltar L confirma.
     if (!held) {
         if (sSelected >= 0 && sSelected < count) {
             const WheelEntry& entry = sEntries[sSelected];
@@ -171,59 +225,104 @@ void Window::Draw() {
             }
         }
         sWheelOpen = false;
-        sSelected = -1;
         return;
     }
 
-    // Elegir con el stick: 0 = arriba, sentido horario.
+    // Mover con el stick izquierdo; al mantenerlo repite.
     const float stickX = input->cur.stick_x;
-    const float stickY = input->cur.stick_y;
-    if (std::sqrt(stickX * stickX + stickY * stickY) > kStickDeadzone) {
-        const float twoPi = 6.28318530718f;
-        float angle = std::atan2(stickX, stickY);
-        if (angle < 0.0f) {
-            angle += twoPi;
+    const int dir = stickX > kStickThreshold ? 1 : (stickX < -kStickThreshold ? -1 : 0);
+    int step = 0;
+    if (dir == 0) {
+        sLastStickDir = 0;
+    } else if (dir != sLastStickDir) {
+        sLastStickDir = dir;
+        sRepeatTimer = 0.35f;
+        step = dir;
+    } else {
+        sRepeatTimer -= dt;
+        if (sRepeatTimer <= 0.0f) {
+            sRepeatTimer = 0.12f;
+            step = dir;
         }
-        const int index = static_cast<int>(std::lround(angle / (twoPi / count))) % count;
-        if (index != sSelected) {
-            sSelected = index;
+    }
+    if (step != 0) {
+        const int next = std::clamp(sSelected + step, 0, count - 1);
+        if (next != sSelected) {
+            sSelected = next;
             PlayChime(NA_SE_SY_CURSOR);
         }
     }
 
+    // Desplazamiento suave hacia el objeto elegido.
+    sScroll += (static_cast<float>(sSelected) - sScroll) * (1.0f - std::exp(-dt * 18.0f));
+
     auto gui = std::dynamic_pointer_cast<Fast::Fast3dGui>(Ship::Context::GetRawInstance()->GetWindow()->GetGui());
     ImGuiViewport* vp = ImGui::GetMainViewport();
     ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImFont* font = ImGui::GetFont();
 
     const float minSide = std::min(vp->Size.x, vp->Size.y);
-    const float radius = minSide * 0.24f;
-    const float iconSize = minSide * 0.075f;
+    const float box = minSide * 0.14f;
+    const float gap = box * 0.22f;
     const ImVec2 center(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f);
-    const float twoPi = 6.28318530718f;
 
-    dl->AddCircleFilled(center, radius + iconSize * 1.2f, IM_COL32(0, 0, 0, 150), 64);
+    dl->AddRectFilled(vp->Pos, ImVec2(vp->Pos.x + vp->Size.x, vp->Pos.y + vp->Size.y), IM_COL32(0, 0, 0, 170));
 
     for (int i = 0; i < count; i++) {
-        const float angle = (twoPi / count) * i;
-        const ImVec2 pos(center.x + std::sin(angle) * radius, center.y - std::cos(angle) * radius);
-        const bool selected = (i == sSelected);
-        const float half = (selected ? iconSize * 1.25f : iconSize) * 0.5f;
-
-        if (selected) {
-            dl->AddCircleFilled(pos, half * 1.35f, IM_COL32(255, 255, 255, 60), 32);
-            dl->AddCircle(pos, half * 1.35f, IM_COL32(255, 255, 255, 220), 32, 3.0f);
+        const float offset = static_cast<float>(i) - sScroll;
+        const float px = center.x + offset * (box + gap);
+        if (px < vp->Pos.x - box || px > vp->Pos.x + vp->Size.x + box) {
+            continue;
         }
 
-        const ImU32 tint = selected ? IM_COL32(255, 255, 255, 255) : IM_COL32(255, 255, 255, 170);
-        dl->AddImage(gui->GetTextureByName(itemMapping[sEntries[i].item].name), ImVec2(pos.x - half, pos.y - half),
-                     ImVec2(pos.x + half, pos.y + half), ImVec2(0, 0), ImVec2(1, 1), tint);
+        const float closeness = std::max(0.0f, 1.0f - std::fabs(offset));
+        const float half = box * 0.5f * (1.0f + 0.22f * closeness);
+        const ImVec2 mn(px - half, center.y - half);
+        const ImVec2 mx(px + half, center.y + half);
+        const bool selected = (i == sSelected);
+
+        dl->AddRectFilled(mn, mx, selected ? IM_COL32(120, 88, 40, 245) : IM_COL32(58, 44, 30, 235), box * 0.06f);
+        dl->AddRect(mn, mx, selected ? IM_COL32(255, 255, 255, 255) : IM_COL32(0, 0, 0, 170), box * 0.06f, 0,
+                    selected ? box * 0.045f : box * 0.02f);
+
+        const float pad = half * 0.14f;
+        dl->AddImage(gui->GetTextureByName(itemMapping[sEntries[i].item].name), ImVec2(mn.x + pad, mn.y + pad),
+                     ImVec2(mx.x - pad, mx.y - pad), ImVec2(0, 0), ImVec2(1, 1),
+                     selected ? IM_COL32(255, 255, 255, 255) : IM_COL32(255, 255, 255, 190));
+
+        const int ammo = GetAmmo(sEntries[i].item);
+        if (ammo >= 0) {
+            char buf[8];
+            snprintf(buf, sizeof(buf), "%d", ammo);
+            const float fs = half * 0.62f;
+            const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, buf);
+            DrawShadowedText(dl, font, fs, ImVec2(mx.x - ts.x - half * 0.1f, mx.y - ts.y - half * 0.05f),
+                             IM_COL32(255, 255, 255, 255), buf);
+        }
     }
+
+    // Nombre del objeto elegido.
+    if (sSelected >= 0 && sSelected < count) {
+        const std::string& name = SohUtils::GetItemName(sEntries[sSelected].item);
+        DrawCenteredText(dl, font, minSide * 0.075f, ImVec2(center.x, center.y + box * 0.95f),
+                         IM_COL32(255, 255, 255, 255), name.c_str());
+    }
+
+    // Ayuda de controles.
+    DrawCenteredText(dl, font, minSide * 0.034f, ImVec2(center.x, vp->Pos.y + vp->Size.y * 0.88f),
+                     IM_COL32(230, 230, 230, 255), "Stick izquierdo: Seleccionar     Soltar L: Equipar     B: Atras");
 }
 
 } // namespace QuickItemWheel
 
 static void RegisterQuickItemWheel() {
-    // Mientras la rueda está abierta el stick sirve para elegir, no para mover a Link.
+    // Mientras la fila está abierta el juego queda en pausa: ningún actor se actualiza.
+    COND_HOOK(ShouldActorUpdate, CVAR_QUICK_WHEEL_VALUE, [](void*, bool* result) {
+        if (sWheelOpen) {
+            *result = false;
+        }
+    });
+    // Por seguridad el stick tampoco mueve a Link mientras está abierta.
     COND_VB_SHOULD(VB_PLAYER_USE_CONTROL_STICK, CVAR_QUICK_WHEEL_VALUE, {
         if (sWheelOpen) {
             *should = false;
