@@ -814,11 +814,18 @@ static void DrawHudItemSlot(PlayState* play) {
 
 // Guía de botones del menú de pausa, abajo a la derecha como en el remake: A seleccionar, Y guardar, B volver.
 static void DrawPauseHints(PlayState* play) {
-    if (play == nullptr || play->pauseCtx.state != 6 || play->pauseCtx.unk_1E4 != 0) {
+    if (play == nullptr) {
+        return;
+    }
+    // Con la ocarina en las manos no hay nada en pantalla que explique cómo guardarla: solo se muestra "Volver" (B).
+    const Player* ocarinaPlayer = GET_PLAYER(play);
+    const bool ocarinaOut = play->pauseCtx.state == 0 && ocarinaPlayer != nullptr &&
+                            (ocarinaPlayer->stateFlags2 & PLAYER_STATE2_OCARINA_PLAYING);
+    if (!ocarinaOut && (play->pauseCtx.state != 6 || play->pauseCtx.unk_1E4 != 0)) {
         return;
     }
     const bool es = CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 0) != 0;
-    const bool selectPage = play->pauseCtx.pageIndex == PAUSE_ITEM || play->pauseCtx.pageIndex == PAUSE_EQUIP;
+    const bool selectPage = !ocarinaOut && (play->pauseCtx.pageIndex == PAUSE_ITEM || play->pauseCtx.pageIndex == PAUSE_EQUIP);
     struct Hint { const char* key; const char* label; };
     const Hint hints[3] = { { "A", es ? "Seleccionar" : "Select" },
                             { "Y", es ? "Guardar" : "Save" },
@@ -833,7 +840,7 @@ static void DrawPauseHints(PlayState* play) {
     float x = vp->Pos.x + vp->Size.x * 0.975f;
     const float y = vp->Pos.y + vp->Size.y * 0.935f;
     for (int i = 2; i >= 0; i--) {
-        if (i == 0 && !selectPage) {
+        if ((i == 0 && !selectPage) || (i == 1 && ocarinaOut)) {
             continue;
         }
         const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, hints[i].label);
@@ -851,6 +858,24 @@ static void DrawPauseHints(PlayState* play) {
         DrawShadowedText(dl, font, fs, ImVec2(c.x + r * 1.4f, y - ts.y * 0.5f), IM_COL32(255, 255, 255, a),
                          hints[i].label);
         x -= w + r * 0.6f;
+    }
+    if (ocarinaOut) {
+        // Aviso de las notas: icono de cruceta y el texto "Notas: Cruceta / Stick der.".
+        const char* label = es ? "Notas: Cruceta / Stick der." : "Notes: D-pad / Right stick";
+        const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, label);
+        const float padX = r * 0.45f;
+        const float w = r * 2.2f + ts.x + padX;
+        const ImVec2 pillMin(x - w, y - r * 0.62f);
+        const ImVec2 pillMax(x, y + r * 0.62f);
+        dl->AddRectFilled(pillMin, pillMax, IM_COL32(8, 8, 8, a * 6 / 10), r * 0.62f);
+        const ImVec2 c(pillMin.x + r, y);
+        dl->AddCircleFilled(c, r * 1.08f, IM_COL32(10, 10, 10, a), 32);
+        dl->AddCircleFilled(c, r * 0.90f, IM_COL32(245, 240, 228, a), 32);
+        const float arm = r * 0.22f;
+        const float len = r * 0.62f;
+        dl->AddRectFilled(ImVec2(c.x - arm, c.y - len), ImVec2(c.x + arm, c.y + len), IM_COL32(20, 20, 20, a));
+        dl->AddRectFilled(ImVec2(c.x - len, c.y - arm), ImVec2(c.x + len, c.y + arm), IM_COL32(20, 20, 20, a));
+        DrawShadowedText(dl, font, fs, ImVec2(c.x + r * 1.4f, y - ts.y * 0.5f), IM_COL32(255, 255, 255, a), label);
     }
 }
 

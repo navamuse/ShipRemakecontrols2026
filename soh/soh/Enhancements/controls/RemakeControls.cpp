@@ -125,7 +125,6 @@ void ApplyRemakeControlPreset() {
     // HUD del remake: se ocultan los botones C amarillos y el objeto equipado se dibuja en un recuadro propio.
     CVarSetInteger(CVAR_ENHANCEMENT("RemakeHud"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("RemakeMinimapAlwaysOn"), 1);
-    CVarSetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 1);
     // La cruceta se asigna sola (accesorio arriba, ocarina a la izquierda) con la asignación nativa de la cruceta; su
     // HUD lo dibuja el mod, así que el de fábrica se oculta.
     CVarSetInteger(CVAR_ENHANCEMENT("DpadEquips"), 1);
@@ -174,7 +173,6 @@ void RevertRemakeControlPreset() {
         CVAR_ENHANCEMENT("RemakeImpulse"),
         CVAR_ENHANCEMENT("RemakeHud"),
         CVAR_ENHANCEMENT("RemakeMinimapAlwaysOn"),
-        CVAR_ENHANCEMENT("QuickItemWheelSpanish"),
         CVAR_ENHANCEMENT("DpadEquips"),
         CVAR_COSMETIC("HUD.Dpad.PosType"),
         CVAR_COSMETIC("HUD.CLeftButton.PosType"),

@@ -943,6 +943,17 @@ void SohMenu::AddMenuEnhancements() {
                      .DefaultIndex(0)
                      .Tooltip("How the left trigger behaves. Changing it re-applies the remake gamepad bindings."))
         .Callback([](WidgetInfo& info) { ApplyRemakeControlPreset(); });
+    static const std::map<int32_t, const char*> remakeTextLanguages = {
+        { 0, "English" },
+        { 1, "Español" },
+    };
+    AddWidget(path, "Remake Text Language", WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("QuickItemWheelSpanish"))
+        .Options(ComboboxOptions()
+                     .ComboMap(remakeTextLanguages)
+                     .DefaultIndex(0)
+                     .Tooltip("Language of the texts added by the remake controls: item names, action prompts and "
+                              "button hints. The game's own text is not affected."));
     AddWidget(path, "Sprint After Roll (Remake Style)", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("RollSprint"))
         .Options(CheckboxOptions().Tooltip(

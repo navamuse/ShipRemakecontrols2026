@@ -1499,6 +1499,25 @@ void AudioOcarina_ReadControllerInput(void) {
     if (rstick_y < -sensitivity) {
         sOcarinaInputButtonCur |= BTN_CUSTOM_RSTICK_DOWN;
     }
+
+    // Controles del remake: la cruceta también toca las notas (arriba, izquierda, derecha, abajo). La cruz derecha del
+    // mando llega como C-Arriba, así que aquí se lee como la nota de la derecha y no como la nota de arriba.
+    if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) && CVarGetInteger(CVAR_SETTING("CustomOcarina.RightStick"), 0)) {
+        const u32 pad = input->cur.button;
+        sOcarinaInputButtonCur &= ~BTN_CUP;
+        if (pad & BTN_DUP) {
+            sOcarinaInputButtonCur |= BTN_CUSTOM_RSTICK_UP;
+        }
+        if (pad & BTN_DLEFT) {
+            sOcarinaInputButtonCur |= BTN_CUSTOM_RSTICK_LEFT;
+        }
+        if (pad & BTN_CUP) {
+            sOcarinaInputButtonCur |= BTN_CUSTOM_RSTICK_RIGHT;
+        }
+        if (pad & BTN_DDOWN) {
+            sOcarinaInputButtonCur |= BTN_CUSTOM_RSTICK_DOWN;
+        }
+    }
 }
 
 /**
