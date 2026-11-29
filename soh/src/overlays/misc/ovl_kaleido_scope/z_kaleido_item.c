@@ -743,6 +743,10 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
     gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 0);
 
     for (i = 0, j = 24 * 4; i < ARRAY_COUNT(gSaveContext.equips.cButtonSlots); i++, j += 4) {
+        // Con el selector del remake solo el objeto de RT (C-abajo) va marcado; la cruceta se asigna sola
+        if (CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheel"), 0) && i != 1) {
+            continue;
+        }
         if ((gSaveContext.equips.buttonItems[i + 1] != ITEM_NONE) &&
             !((gSaveContext.equips.buttonItems[i + 1] >= ITEM_SHIELD_DEKU) &&
               (gSaveContext.equips.buttonItems[i + 1] <= ITEM_BOOTS_HOVER))) {

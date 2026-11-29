@@ -125,6 +125,7 @@ void ApplyRemakeControlPreset() {
     CVarSetInteger(CVAR_COSMETIC("HUD.CUpButton.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.AButton.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.BButton.PosType"), HIDDEN);
+    CVarSetInteger(CVAR_COSMETIC("HUD.StartButton.PosType"), HIDDEN);
     CVarSave();
 
     // Estos ajustes registran sus enlaces al iniciar; se vuelven a registrar para que funcionen sin reiniciar.

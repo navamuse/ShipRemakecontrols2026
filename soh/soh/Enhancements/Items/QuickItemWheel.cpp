@@ -378,6 +378,7 @@ void EnsureRemakeHudHidden() {
     }
     EnsureHidden(CVAR_COSMETIC("HUD.AButton.PosType"));
     EnsureHidden(CVAR_COSMETIC("HUD.BButton.PosType"));
+    EnsureHidden(CVAR_COSMETIC("HUD.StartButton.PosType"));
     EnsureHidden(CVAR_COSMETIC("HUD.CLeftButton.PosType"));
     EnsureHidden(CVAR_COSMETIC("HUD.CDownButton.PosType"));
     EnsureHidden(CVAR_COSMETIC("HUD.CRightButton.PosType"));
@@ -456,7 +457,7 @@ static void DrawImpulsePrompt(PlayState* play) {
         return;
     }
     const bool es = CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 0) != 0;
-    const char* label = es ? "Impulsarse" : "Boost";
+    const char* label = es ? "Sprint (Mantener)" : "Sprint (Hold)";
     ImGuiViewport* vp = ImGui::GetMainViewport();
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     ImFont* font = ImGui::GetFont();
@@ -803,6 +804,48 @@ static void DrawHudItemSlot(PlayState* play) {
                      IM_COL32(40, 36, 30, a), "ZR");
 }
 
+// Guía de botones del menú de pausa, abajo a la derecha como en el remake: A seleccionar, Y guardar, B volver.
+static void DrawPauseHints(PlayState* play) {
+    if (play == nullptr || play->pauseCtx.state != 6 || play->pauseCtx.unk_1E4 != 0) {
+        return;
+    }
+    const bool es = CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 0) != 0;
+    const bool selectPage = play->pauseCtx.pageIndex == PAUSE_ITEM || play->pauseCtx.pageIndex == PAUSE_EQUIP;
+    struct Hint { const char* key; const char* label; };
+    const Hint hints[3] = { { "A", es ? "Seleccionar" : "Select" },
+                            { "Y", es ? "Guardar" : "Save" },
+                            { "B", es ? "Volver" : "Back" } };
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImFont* font = ImGui::GetFont();
+    const float minSide = std::min(vp->Size.x, vp->Size.y);
+    const float r = minSide * 0.026f;
+    const float fs = r * 0.95f;
+    const int a = 255;
+    float x = vp->Pos.x + vp->Size.x * 0.975f;
+    const float y = vp->Pos.y + vp->Size.y * 0.935f;
+    for (int i = 2; i >= 0; i--) {
+        if (i == 0 && !selectPage) {
+            continue;
+        }
+        const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, hints[i].label);
+        const float padX = r * 0.45f;
+        const float w = r * 2.2f + ts.x + padX;
+        const ImVec2 pillMin(x - w, y - r * 0.62f);
+        const ImVec2 pillMax(x, y + r * 0.62f);
+        dl->AddRectFilled(pillMin, pillMax, IM_COL32(8, 8, 8, a * 6 / 10), r * 0.62f);
+        const ImVec2 c(pillMin.x + r, y);
+        dl->AddCircleFilled(c, r * 1.08f, IM_COL32(10, 10, 10, a), 32);
+        dl->AddCircleFilled(c, r * 0.90f, IM_COL32(245, 240, 228, a), 32);
+        const ImVec2 ks = font->CalcTextSizeA(r * 1.15f, FLT_MAX, 0.0f, hints[i].key);
+        dl->AddText(font, r * 1.15f, ImVec2(c.x - ks.x * 0.5f, c.y - ks.y * 0.5f), IM_COL32(20, 20, 20, a),
+                    hints[i].key);
+        DrawShadowedText(dl, font, fs, ImVec2(c.x + r * 1.4f, y - ts.y * 0.5f), IM_COL32(255, 255, 255, a),
+                         hints[i].label);
+        x -= w + r * 0.6f;
+    }
+}
+
 void Window::Draw() {
     PlayState* play = gPlayState;
     // El HUD propio no se dibuja encima del menú de Ship.
@@ -811,6 +854,7 @@ void Window::Draw() {
         DrawHudItemSlot(play);
         DrawActionPrompt(play);
         DrawImpulsePrompt(play);
+        DrawPauseHints(play);
         DrawDpadCluster(play);
     }
     if (!CVAR_QUICK_WHEEL_VALUE || !CanOpenWheel(play)) {
@@ -1069,12 +1113,11 @@ static void UpdateImpulse(PlayState* play) {
     const bool climbing = (p->stateFlags1 & PLAYER_STATE1_CLIMBING_LADDER) != 0;
     if (!swimming && !climbing) {
         gPlayerImpulseTimer = 0;
-    } else if (press) {
-        gPlayerImpulseTimer = 20;
-        gPlayerImpulseKick = swimming ? 1 : 0;
-    } else if (gPlayerImpulseTimer > 0) {
-        gPlayerImpulseTimer--;
+    } else {
+        // Sprint: se mantiene el botón; mientras está apretado la velocidad sube, al soltarlo vuelve a la normal.
+        gPlayerImpulseTimer = y ? 20 : 0;
     }
+    (void)press;
 }
 
 static void RegisterQuickItemWheel() {
@@ -1153,11 +1196,15 @@ static void RegisterQuickItemWheel() {
                 play->pauseCtx.state != 0 || play->msgCtx.msgMode != 0 ||
                 (backPlayer != nullptr && (backPlayer->stateFlags2 & PLAYER_STATE2_OCARINA_PLAYING));
             if (backContext) {
+                // En el menú de pausa normal la B de Nintendo cierra el menú (como Start) y la Y (la B del juego)
+                // abre el guardado; en el resto de contextos es "atrás" y llega como la B del juego.
+                const bool pauseMain = play->pauseCtx.state == 6 && play->pauseCtx.unk_1E4 == 0;
+                const u16 backBtn = pauseMain ? BTN_START : BTN_B;
                 if (input->cur.button & BTN_DRIGHT) {
-                    input->cur.button |= BTN_B;
+                    input->cur.button |= backBtn;
                 }
                 if (input->press.button & BTN_DRIGHT) {
-                    input->press.button |= BTN_B;
+                    input->press.button |= backBtn;
                 }
             }
         }
