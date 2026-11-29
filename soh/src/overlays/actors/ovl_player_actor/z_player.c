@@ -13241,8 +13241,9 @@ void Player_Action_8084BF1C(Player* this, PlayState* play) {
         phi_f2 = -1.0f;
     }
 
-    this->skelAnime.playSpeed = phi_f2 * phi_f0 + phi_f2 * CVarGetInteger(CVAR_ENHANCEMENT("ClimbSpeed"), 0) +
-                                phi_f2 * 0.3f * (gPlayerImpulseTimer / 20.0f);
+    // Sprint (mantener X): la velocidad de trepa sube un 30 % sobre la que marca el stick.
+    this->skelAnime.playSpeed = phi_f2 * phi_f0 * (1.0f + 0.3f * (gPlayerImpulseTimer / 20.0f)) +
+                                phi_f2 * CVarGetInteger(CVAR_ENHANCEMENT("ClimbSpeed"), 0);
 
     if (this->av2.actionVar2 >= 0) {
         if ((this->actor.wallPoly != NULL) && (this->actor.wallBgId != BGCHECK_SCENE)) {

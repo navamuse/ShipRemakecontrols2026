@@ -1188,6 +1188,9 @@ static void RegisterQuickItemWheel() {
         }
         input->cur.button &= ~sIgnoredItemButtons;
         input->press.button &= ~sIgnoredItemButtons;
+        if (CVarGetInteger(CVAR_SETTING("DpadInText"), 0) == 0) {
+            CVarSetInteger(CVAR_SETTING("DpadInText"), 1);
+        }
         // Fuera del juego normal (menús, cuadros de texto, ocarina) la B del remake (A de Xbox) es "atrás": llega como
         // D-Derecha y se traduce a la B del juego; sin esto la ocarina no se podía guardar.
         {
@@ -1199,7 +1202,15 @@ static void RegisterQuickItemWheel() {
                 // En el menú de pausa normal la B de Nintendo cierra el menú (como Start) y la Y (la B del juego)
                 // abre el guardado; en el resto de contextos es "atrás" y llega como la B del juego.
                 const bool pauseMain = play->pauseCtx.state == 6 && play->pauseCtx.unk_1E4 == 0;
-                const u16 backBtn = pauseMain ? BTN_START : BTN_B;
+                // En las preguntas de dos o tres opciones (teletransportarse, guardar...) el juego confirma con la B;
+                // aquí la B del remake cancela: se elige la última opción ("No") y se confirma con la A.
+                const bool choiceBox = play->pauseCtx.state == 0 && play->msgCtx.msgMode == MSGMODE_TEXT_DONE &&
+                                       (play->msgCtx.textboxEndType == TEXTBOX_ENDTYPE_2_CHOICE ||
+                                        play->msgCtx.textboxEndType == TEXTBOX_ENDTYPE_3_CHOICE);
+                const u16 backBtn = pauseMain ? BTN_START : (choiceBox ? BTN_A : BTN_B);
+                if (choiceBox && (input->press.button & BTN_DRIGHT)) {
+                    play->msgCtx.choiceIndex = play->msgCtx.textboxEndType == TEXTBOX_ENDTYPE_2_CHOICE ? 1 : 2;
+                }
                 if (input->cur.button & BTN_DRIGHT) {
                     input->cur.button |= backBtn;
                 }
