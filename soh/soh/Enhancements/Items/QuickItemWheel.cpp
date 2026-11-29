@@ -496,12 +496,18 @@ static void RegisterQuickItemWheel() {
             return;
         }
         Input* input = &play->state.input[0];
-        // B del remake (A de Xbox, llega como D-Derecha): cancela el apuntado sin disparar. El juego nunca ve D-Derecha.
-        if (CHECK_BTN_ALL(input->press.button, BTN_DRIGHT) && !sWheelOpen) {
+        // Apuntando (honda, arco, bumerán...) el juego sale del apuntado con A, B o R. Aquí solo debe cancelar la B
+        // del remake (A de Xbox, que llega como D-Derecha): se quitan A y B de Xbox y se da B al juego solo con esa.
+        if (!sWheelOpen) {
             Player* player = GET_PLAYER(play);
             if (player != nullptr && (player->stateFlags1 & PLAYER_STATE1_FIRST_PERSON)) {
-                input->cur.button |= BTN_B;
-                input->press.button |= BTN_B;
+                const bool cancel = CHECK_BTN_ALL(input->press.button, BTN_DRIGHT);
+                input->cur.button &= ~(BTN_A | BTN_B);
+                input->press.button &= ~(BTN_A | BTN_B);
+                if (cancel) {
+                    input->cur.button |= BTN_B;
+                    input->press.button |= BTN_B;
+                }
             }
         }
         input->cur.button &= ~BTN_DRIGHT;
