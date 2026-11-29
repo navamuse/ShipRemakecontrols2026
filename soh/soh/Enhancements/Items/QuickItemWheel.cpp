@@ -1065,6 +1065,7 @@ static void UpdatePauseTabButtons(PlayState* play, Input* input) {
 }
 
 static bool sPrevR3 = false;
+static bool sTargetLatched = false;
 
 // Menos/Back abre el mapa y R3 centra la cámara detrás de Link (como el remake). La cámara se centra con el mismo
 // gesto del juego que al fijar objetivo sin enemigo (Z), mientras R3 está apretado.
@@ -1081,9 +1082,25 @@ static void UpdateMapAndCameraButtons(PlayState* play, Input* input) {
     }
     const bool r3Press = r3 && !sPrevR3;
     sPrevR3 = r3;
+    // Modo "Dark Souls": R3 deja el objetivo fijado (un toque fija, otro suelta) en vez de mantenerse.
+    const bool latchMode = CVarGetInteger(CVAR_ENHANCEMENT("RemakeTargetMode"), 0) == 1;
     if (play->pauseCtx.state != 0 || sWheelOpen || play->msgCtx.msgMode != 0) {
+        sTargetLatched = false;
         return;
     }
+    if (latchMode) {
+        if (r3Press) {
+            sTargetLatched = !sTargetLatched;
+        }
+        if (sTargetLatched) {
+            input->cur.button |= BTN_Z;
+            if (r3Press) {
+                input->press.button |= BTN_Z;
+            }
+        }
+        return;
+    }
+    sTargetLatched = false;
     if (r3) {
         input->cur.button |= BTN_Z;
         if (r3Press) {

@@ -916,7 +916,7 @@ void SohMenu::AddMenuEnhancements() {
             "Hold L to pause the game and open a horizontal item bar. Move with the left stick, release L to "
             "equip the item to C-Down, or press B to cancel. Use \"Apply Remake Controls\" below to use the "
             "equipped item with ZR like in the remake."));
-    AddWidget(path, "Apply Remake Controls (Xbox controller)", WIDGET_BUTTON)
+    AddWidget(path, "Apply Remake Controls", WIDGET_BUTTON)
         .Options(
             ButtonOptions()
                 .Size(Sizes::Inline)
@@ -925,24 +925,24 @@ void SohMenu::AddMenuEnhancements() {
                     "quick item select, ZL targets, right stick moves the camera and D-pad right talks to Navi. "
                     "Keyboard bindings are not changed. X (jump) is reserved and does nothing yet."))
         .Callback([](WidgetInfo& info) { ApplyRemakeControlPreset(); });
-    static const std::map<int32_t, const char*> remakeTargetModes = {
-        { 0, "LT: Z + R (remake default)" },
-        { 1, "LT: shield only (R) | R3: target (Z)" },
-    };
-    AddWidget(path, "##RemakeTargetMode", WIDGET_CVAR_COMBOBOX)
-        .CVar(CVAR_ENHANCEMENT("RemakeTargetMode"))
-        .SameLine(true)
-        .Options(ComboboxOptions()
-                     .ComboMap(remakeTargetModes)
-                     .DefaultIndex(1)
-                     .Tooltip("How the left trigger behaves. Changing it re-applies the remake gamepad bindings."))
-        .Callback([](WidgetInfo& info) { ApplyRemakeControlPreset(); });
     AddWidget(path, "Revert to Default Controls", WIDGET_BUTTON)
         .Options(ButtonOptions().Size(Sizes::Inline).Tooltip(
             "Undoes the remake layout: restores the default gamepad bindings and turns off the remake camera, HUD and "
             "quick item select settings. Keyboard bindings are not changed."))
         .SameLine(true)
         .Callback([](WidgetInfo& info) { RevertRemakeControlPreset(); });
+    static const std::map<int32_t, const char*> remakeTargetModes = {
+        { 0, "Remake: LT = target + shield | R3 = target" },
+        { 1, "Dark Souls: LT = shield only | R3 = lock-on (toggle)" },
+        { 2, "Classic: LT = target | RB = shield" },
+    };
+    AddWidget(path, "Target / Shield Mode", WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("RemakeTargetMode"))
+        .Options(ComboboxOptions()
+                     .ComboMap(remakeTargetModes)
+                     .DefaultIndex(0)
+                     .Tooltip("How the left trigger behaves. Changing it re-applies the remake gamepad bindings."))
+        .Callback([](WidgetInfo& info) { ApplyRemakeControlPreset(); });
     AddWidget(path, "Sprint After Roll (Remake Style)", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("RollSprint"))
         .Options(CheckboxOptions().Tooltip(

@@ -71,7 +71,6 @@ void ApplyRemakeControlPreset() {
     addButton(BTN_A, SDL_CONTROLLER_BUTTON_B);
     addButton(BTN_B, SDL_CONTROLLER_BUTTON_X);
     addButton(BTN_L, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
-    addButton(BTN_L, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
     addButton(BTN_START, SDL_CONTROLLER_BUTTON_START);
     addButton(BTN_DUP, SDL_CONTROLLER_BUTTON_DPAD_UP);
     addButton(BTN_DDOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN);
@@ -79,12 +78,20 @@ void ApplyRemakeControlPreset() {
     addButton(BTN_CUP, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
     // B del remake (A de Xbox): sin función propia; el selector la usa para cancelar el apuntado.
     addButton(BTN_DRIGHT, SDL_CONTROLLER_BUTTON_A);
-    // Modo de LT: 0 = LT hace Z+R (remake), 1 = LT solo escudo (R) y fijar objetivo (Z) en R3.
-    addTrigger(BTN_R, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
-    if (CVarGetInteger(CVAR_ENHANCEMENT("RemakeTargetMode"), 1) == 0) {
+    // Objetivo y escudo según el modo:
+    //   0 remake:      LT hace Z+R (fija objetivo y levanta el escudo); R3 también fija objetivo (lo inyecta el mod al leer R3); RB abre el selector.
+    //   1 Dark Souls:  LT solo levanta el escudo (R); R3 deja el objetivo fijado con un toque (lo inyecta el mod); RB abre el selector.
+    //   2 clásico:     LT solo fija objetivo (Z); RB levanta el escudo (R); LB abre el selector; R3 centra la cámara (el mismo gesto que Z sin enemigo).
+    const int32_t targetMode = CVarGetInteger(CVAR_ENHANCEMENT("RemakeTargetMode"), 0);
+    if (targetMode == 2) {
         addTrigger(BTN_Z, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+        addButton(BTN_R, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
     } else {
-        addButton(BTN_Z, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+        addButton(BTN_L, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+        addTrigger(BTN_R, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+        if (targetMode == 0) {
+            addTrigger(BTN_Z, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+        }
     }
     addTrigger(BTN_CDOWN, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
 
