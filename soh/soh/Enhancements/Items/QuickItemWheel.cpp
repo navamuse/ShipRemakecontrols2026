@@ -30,6 +30,10 @@ extern "C" {
 extern PlayState* gPlayState;
 extern u8 gPlayerNearLadder;
 extern u8 gPlayerPutAwayRequest;
+extern u8 gPlayerAttackWhileTargeting;
+extern u8 gPlayerImpulseTimer;
+extern u8 gPlayerImpulseKick;
+extern u8 gPlayerImpulseHeld;
 extern void Inventory_ChangeEquipment(s16, u16);
 extern void Player_SetEquipmentData(PlayState*, Player*);
 extern void func_808328EC(Player*, u16);
@@ -437,6 +441,45 @@ static const char* ActionLabel(u16 action) {
 // Acción de la A en el estilo del remake: la A es un círculo crema con aro negro, a su derecha la acción sobre una
 // franja oscura translúcida, y X / Y / B quedan como letras grises tenues alrededor. Solo aparece cuando hay una
 // acción (examinar, hablar, abrir...) y sigue la transparencia del HUD.
+// Aviso del impulso (X de Nintendo): al nadar y al trepar escaleras o enredaderas, arriba del rombo de botones.
+static void DrawImpulsePrompt(PlayState* play) {
+    if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 || play->msgCtx.msgMode != 0 ||
+        !CVarGetInteger(CVAR_ENHANCEMENT("RemakeImpulse"), 0)) {
+        return;
+    }
+    Player* p = GET_PLAYER(play);
+    if (p == nullptr || !(p->stateFlags1 & (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_CLIMBING_LADDER))) {
+        return;
+    }
+    const float alpha = std::clamp(static_cast<float>(play->interfaceCtx.aAlpha) / 255.0f, 0.0f, 1.0f);
+    if (alpha <= 0.0f) {
+        return;
+    }
+    const bool es = CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 0) != 0;
+    const char* label = es ? "Impulsarse" : "Boost";
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImFont* font = ImGui::GetFont();
+    const float minSide = std::min(vp->Size.x, vp->Size.y);
+    const int a = static_cast<int>(alpha * 255.0f);
+    const float r = minSide * 0.030f;
+    const float d = r * 1.40f;
+    const ImVec2 mid(vp->Pos.x + vp->Size.x * 0.575f, vp->Pos.y + vp->Size.y * 0.80f);
+    const ImVec2 pos(mid.x, mid.y - d);
+
+    const float fs = r * 0.95f;
+    const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, label);
+    const float padX = r * 0.45f;
+    const ImVec2 pillMin(pos.x, pos.y - r * 0.62f);
+    const ImVec2 pillMax(pos.x + r + ts.x + padX * 2.0f + r * 0.4f, pos.y + r * 0.62f);
+    dl->AddRectFilled(pillMin, pillMax, IM_COL32(8, 8, 8, a * 6 / 10), r * 0.62f);
+    DrawShadowedText(dl, font, fs, ImVec2(pos.x + r * 1.25f, pos.y - ts.y * 0.5f), IM_COL32(255, 255, 255, a), label);
+    dl->AddCircleFilled(pos, r * 1.08f, IM_COL32(10, 10, 10, a), 32);
+    dl->AddCircleFilled(pos, r * 0.90f, IM_COL32(245, 240, 228, a), 32);
+    const ImVec2 xsz = font->CalcTextSizeA(r * 1.15f, FLT_MAX, 0.0f, "X");
+    dl->AddText(font, r * 1.15f, ImVec2(pos.x - xsz.x * 0.5f, pos.y - xsz.y * 0.5f), IM_COL32(20, 20, 20, a), "X");
+}
+
 static void DrawActionPrompt(PlayState* play) {
     if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 || play->msgCtx.msgMode != 0) {
         return;
@@ -446,6 +489,13 @@ static void DrawActionPrompt(PlayState* play) {
     const char* label = ActionLabel(action);
     if (action == DO_ACTION_ATTACK && GET_PLAYER(play)->focusActor == nullptr) {
         label = nullptr;
+    }
+    // Bucear se hace manteniendo la A: el aviso lo dice.
+    static char sDiveLabel[40];
+    if (label != nullptr && action == DO_ACTION_DIVE) {
+        snprintf(sDiveLabel, sizeof(sDiveLabel), "%s (%s)", label,
+                 CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 0) ? "Mantener" : "Hold");
+        label = sDiveLabel;
     }
     float alpha = std::clamp(static_cast<float>(play->interfaceCtx.aAlpha) / 255.0f, 0.0f, 1.0f);
     // Escaleras y paredes trepables: el juego original no muestra acción, el remake sí.
@@ -623,72 +673,24 @@ static void DrawDpadCluster(PlayState* play) {
 
 // Barra de aire como en el remake: junto a Link mientras estás sumergido, con seis tramos azules que se vacían de
 // arriba abajo. Solo lee el tiempo bajo el agua que el juego ya cuenta (300 cuadros hasta ahogarse).
-static bool gAirBarTotalReset = true;
-
-static void DrawAirBar(PlayState* play) {
-    if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 ||
-        play->csCtx.state != CS_STATE_IDLE) {
-        return;
-    }
-    Player* player = GET_PLAYER(play);
-    if (player == nullptr || !(player->stateFlags2 & PLAYER_STATE2_UNDERWATER) || player->underwaterTimer == 0) {
-        gAirBarTotalReset = true;
-        return;
-    }
-    // Con la túnica Zora no hay peligro de ahogo, así que no hay barra.
-    if (CUR_EQUIP_VALUE(EQUIP_TYPE_TUNIC) == EQUIP_VALUE_TUNIC_ZORA || CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) != 0) {
-        return;
-    }
-    s16 sx = 0;
-    s16 sy = 0;
-    Actor_GetScreenPos(play, &player->actor, &sx, &sy);
-
-    ImGuiViewport* vp = ImGui::GetMainViewport();
-    ImDrawList* dl = ImGui::GetForegroundDrawList();
-    const float u = std::min(vp->Size.x, vp->Size.y);
-    const float cx = vp->Pos.x + vp->Size.x * (static_cast<float>(sx) / 320.0f) - u * 0.11f;
-    const float cy = vp->Pos.y + vp->Size.y * (static_cast<float>(sy) / 240.0f) + u * 0.09f;
-    const float w = u * 0.022f;
-    const float h = u * 0.085f;
-    const ImVec2 mn(cx - w * 0.5f, cy - h * 0.5f);
-    const ImVec2 mx(cx + w * 0.5f, cy + h * 0.5f);
-
-    // Una sola barra con el tiempo total hasta ahogarse, en segundos del juego: primero el aire (sin botas de hierro
-    // 15 s; con botas el peligro empieza a los 4 s) y luego la cuenta atrás de ahogo del juego (la mitad de la vida en
-    // segundos). Así la barra baja de continuo y sus segundos coinciden con el reloj del juego.
-    static float sTotalSeconds = 0.0f;
-    if (gAirBarTotalReset) {
-        sTotalSeconds = 0.0f;
-        gAirBarTotalReset = false;
-    }
-    const bool hazardTimer = gSaveContext.timerState >= TIMER_STATE_ENV_HAZARD_INIT &&
-                             gSaveContext.timerState <= TIMER_STATE_ENV_HAZARD_TICK;
-    const float limitTicks = player->currentBoots == PLAYER_BOOTS_IRON ? 80.0f : 300.0f;
-    float remaining;
-    if (hazardTimer) {
-        remaining = static_cast<float>(gSaveContext.timerSeconds);
-    } else {
-        remaining = std::max(0.0f, limitTicks - static_cast<float>(player->underwaterTimer)) / 20.0f +
-                    static_cast<float>(gSaveContext.health >> 1);
-    }
-    sTotalSeconds = std::max(sTotalSeconds, remaining);
-    const float air = sTotalSeconds > 0.0f ? std::clamp(remaining / sTotalSeconds, 0.0f, 1.0f) : 0.0f;
-    const int segments = 6;
-    const int filled = static_cast<int>(std::ceil(air * segments));
-
-    dl->AddRectFilled(mn, mx, IM_COL32(24, 24, 24, 225), w * 0.12f);
-    dl->AddRect(mn, mx, IM_COL32(120, 100, 70, 230), w * 0.12f, 0, w * 0.10f);
-    const float pad = w * 0.18f;
-    const float segH = (h - pad * 2.0f) / segments;
-    for (int i = 0; i < filled; i++) {
-        const float y1 = mx.y - pad - segH * i;
-        const float y0 = y1 - segH + w * 0.08f;
-        dl->AddRectFilled(ImVec2(mn.x + pad, y0), ImVec2(mx.x - pad, y1), IM_COL32(96, 176, 232, 240));
+// Marco oscuro con borde fino y esquinas adornadas: el mismo estilo del recuadro de objeto del HUD (ZR).
+static void DrawRemakeSlotFrame(ImDrawList* dl, ImVec2 mn, ImVec2 mx, float box, int a, bool selected) {
+    dl->AddRectFilled(mn, mx, IM_COL32(14, 13, 12, static_cast<int>(a * 0.92f)), box * 0.05f);
+    dl->AddRect(mn, mx, selected ? IM_COL32(255, 255, 255, a) : IM_COL32(190, 186, 176, static_cast<int>(a * 0.75f)),
+                box * 0.05f, 0, selected ? box * 0.04f : box * 0.022f);
+    for (int i = 0; i < 4; i++) {
+        const float sx = (i & 1) ? -1.0f : 1.0f;
+        const float sy = (i & 2) ? -1.0f : 1.0f;
+        const ImVec2 corner((i & 1) ? mx.x : mn.x, (i & 2) ? mx.y : mn.y);
+        const float o = box * 0.07f;
+        const float l = box * 0.10f;
+        dl->AddLine(ImVec2(corner.x + sx * o, corner.y + sy * (o + l)), ImVec2(corner.x + sx * o, corner.y + sy * o),
+                    IM_COL32(70, 68, 64, a), box * 0.016f);
+        dl->AddLine(ImVec2(corner.x + sx * o, corner.y + sy * o), ImVec2(corner.x + sx * (o + l), corner.y + sy * o),
+                    IM_COL32(70, 68, 64, a), box * 0.016f);
     }
 }
 
-// Recuadro del objeto equipado arriba a la derecha, como en el HUD del remake: el objeto con su munición,
-// una pestaña "R" encima y la etiqueta "ZR" debajo. Reemplaza a los botones C, que se ocultan.
 static void DrawHudItemSlot(PlayState* play) {
     if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0) {
         return;
@@ -808,8 +810,8 @@ void Window::Draw() {
     if (CVAR_REMAKE_HUD_VALUE && !shipMenuOpen) {
         DrawHudItemSlot(play);
         DrawActionPrompt(play);
+        DrawImpulsePrompt(play);
         DrawDpadCluster(play);
-        DrawAirBar(play);
     }
     if (!CVAR_QUICK_WHEEL_VALUE || !CanOpenWheel(play)) {
         sWheelOpen = false;
@@ -929,14 +931,12 @@ void Window::Draw() {
         const ImVec2 mx(px + half, center.y + half);
         const bool selected = (i == sSelected);
 
-        dl->AddRectFilled(mn, mx, selected ? IM_COL32(120, 88, 40, 245) : IM_COL32(58, 44, 30, 235), box * 0.06f);
-        dl->AddRect(mn, mx, selected ? IM_COL32(255, 255, 255, 255) : IM_COL32(0, 0, 0, 170), box * 0.06f, 0,
-                    selected ? box * 0.045f : box * 0.02f);
+        DrawRemakeSlotFrame(dl, mn, mx, half * 2.0f, 255, selected);
 
-        const float pad = half * 0.14f;
+        const float pad = half * 0.24f;
         dl->AddImage(ItemIconTexture(itemMapping[sEntries[i].item]), ImVec2(mn.x + pad, mn.y + pad),
                      ImVec2(mx.x - pad, mx.y - pad), ImVec2(0, 0), ImVec2(1, 1),
-                     selected ? IM_COL32(255, 255, 255, 255) : IM_COL32(255, 255, 255, 190));
+                     selected ? IM_COL32(255, 255, 255, 255) : IM_COL32(255, 255, 255, 170));
 
         const int ammo = GetAmmo(sEntries[i].item);
         if (ammo >= 0) {
@@ -1037,6 +1037,43 @@ static void UpdateMapAndCameraButtons(PlayState* play, Input* input) {
         if (r3Press) {
             input->press.button |= BTN_Z;
         }
+    }
+}
+
+static bool sPrevImpulse = false;
+
+// Impulso del remake: la X de Nintendo (Y de Xbox) no tiene función en el juego, así que se lee directo del mando.
+// Al nadar da una racha de velocidad; al trepar escaleras o enredaderas acelera mientras se mantiene.
+static void UpdateImpulse(PlayState* play) {
+    bool y = false;
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        if (!SDL_IsGameController(i)) {
+            continue;
+        }
+        SDL_GameController* pad = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
+        if (pad != nullptr) {
+            y = y || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_Y) != 0;
+        }
+    }
+    const bool press = y && !sPrevImpulse;
+    sPrevImpulse = y;
+    gPlayerImpulseKick = 0;
+    gPlayerImpulseHeld = 0;
+    Player* p = GET_PLAYER(play);
+    if (!CVarGetInteger(CVAR_ENHANCEMENT("RemakeImpulse"), 0) || p == nullptr || play->pauseCtx.state != 0 ||
+        play->msgCtx.msgMode != 0 || sWheelOpen) {
+        gPlayerImpulseTimer = 0;
+        return;
+    }
+    const bool swimming = (p->stateFlags1 & PLAYER_STATE1_IN_WATER) != 0;
+    const bool climbing = (p->stateFlags1 & PLAYER_STATE1_CLIMBING_LADDER) != 0;
+    if (!swimming && !climbing) {
+        gPlayerImpulseTimer = 0;
+    } else if (press) {
+        gPlayerImpulseTimer = 20;
+        gPlayerImpulseKick = swimming ? 1 : 0;
+    } else if (gPlayerImpulseTimer > 0) {
+        gPlayerImpulseTimer--;
     }
 }
 
@@ -1143,8 +1180,37 @@ static void RegisterQuickItemWheel() {
                 input->press.button &= ~BTN_CDOWN;
             }
         }
+        // LT fija el blanco y levanta el escudo a la vez, y con el escudo arriba el juego no deja atacar ni usar objetos.
+        // Como en el remake (apuntado mantenido), al atacar o usar un objeto con LT apretado el escudo se baja mientras
+        // se aprieta ese botón (y unos cuadros más) y se deja pasar la acción; el blanco sigue fijado.
+        {
+            static int sShieldDropFrames = 0;
+            gPlayerAttackWhileTargeting = 0;
+            Player* attacker = GET_PLAYER(play);
+            const bool normalPlay = !sWheelOpen && play->pauseCtx.state == 0 && play->msgCtx.msgMode == 0 &&
+                                    attacker != nullptr &&
+                                    !(attacker->stateFlags1 & (PLAYER_STATE1_FIRST_PERSON | PLAYER_STATE1_ON_HORSE));
+            const bool zHeld = (input->cur.button & BTN_Z) != 0;
+            const u16 actionButtons = BTN_B | BTN_CLEFT | BTN_CRIGHT | BTN_CDOWN | BTN_DUP | BTN_DLEFT | BTN_DDOWN;
+            if (normalPlay && zHeld) {
+                if (input->press.button & actionButtons) {
+                    gPlayerAttackWhileTargeting = 1;
+                }
+                if (input->cur.button & actionButtons) {
+                    sShieldDropFrames = 12;
+                }
+                if (sShieldDropFrames > 0) {
+                    sShieldDropFrames--;
+                    input->cur.button &= ~BTN_R;
+                    input->press.button &= ~BTN_R;
+                }
+            } else {
+                sShieldDropFrames = 0;
+            }
+        }
         UpdatePauseTabButtons(play, input);
         UpdateMapAndCameraButtons(play, input);
+        UpdateImpulse(play);
         // Cruceta del remake: se asigna sola y la cruz abajo alterna las botas de hierro.
         if (gSaveContext.gameMode == 0 && CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
             AutoAssignDpad();

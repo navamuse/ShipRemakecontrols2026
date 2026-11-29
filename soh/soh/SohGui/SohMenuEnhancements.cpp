@@ -929,6 +929,11 @@ void SohMenu::AddMenuEnhancements() {
         .CVar(CVAR_ENHANCEMENT("RollSprint"))
         .Options(CheckboxOptions().Tooltip(
             "Keep holding A after a roll to run a bit faster. Releasing A (or stopping) ends the sprint."));
+    AddWidget(path, "Swim and Climb Boost (Remake Style)", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("RemakeImpulse"))
+        .Options(CheckboxOptions().Tooltip(
+            "Press Y on an Xbox controller (X on Nintendo) while swimming, or while climbing ladders and vines, for a "
+            "short burst of speed."));
     AddWidget(path, "Assignable Shields, Tunics and Boots", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("AssignableTunicsAndBoots"))
         .Options(CheckboxOptions().Tooltip("Allows equipping Shields, Tunics and Boots to C-Buttons/D-pad."));

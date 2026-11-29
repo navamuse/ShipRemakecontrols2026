@@ -351,6 +351,14 @@ u8 gPlayerPutAwayRequest;
 // Carrera tras la voltereta (opción del remake): se activa al terminar la voltereta con A apretada y dura mientras se
 // mantenga A y Link siga corriendo.
 u8 gPlayerRollSprint;
+// El mod de controles del remake lo activa el cuadro en que se ataca o se usa un objeto con LT apretado (fijar blanco
+// y escudo a la vez).
+u8 gPlayerAttackWhileTargeting;
+// Impulso del remake (X de Nintendo = Y de Xbox): al nadar da una racha de velocidad (timer en cuadros, kick = el cuadro
+// del toque) y al trepar escaleras o enredaderas da una racha de velocidad igual de corta (el timer baja solo).
+u8 gPlayerImpulseTimer;
+u8 gPlayerImpulseKick;
+u8 gPlayerImpulseHeld;
 
 // Sets a flag according to which type of flag is specified in player->pendingFlag.flagType
 // and which flag is specified in player->pendingFlag.flagID.
@@ -3431,7 +3439,8 @@ void Player_UseItem(PlayState* play, Player* this, s32 item) {
     itemAction = Player_ItemToItemAction(item);
 
     if (((this->heldItemAction == this->itemAction) &&
-         (!(this->stateFlags1 & PLAYER_STATE1_SHIELDING) || (Player_ActionToMeleeWeapon(itemAction) != 0) ||
+         (!(this->stateFlags1 & PLAYER_STATE1_SHIELDING) || gPlayerAttackWhileTargeting ||
+          (Player_ActionToMeleeWeapon(itemAction) != 0) ||
           (itemAction == PLAYER_IA_NONE))) ||
         ((this->itemAction < 0) && ((Player_ActionToMeleeWeapon(itemAction) != 0) || (itemAction == PLAYER_IA_NONE)))) {
 
@@ -6294,7 +6303,8 @@ void func_8083BA90(PlayState* play, Player* this, s32 arg2, f32 xzVelocity, f32 
 }
 
 s32 func_8083BB20(Player* this) {
-    if (!(this->stateFlags1 & PLAYER_STATE1_SHIELDING) && (Player_GetMeleeWeaponHeld(this) != 0)) {
+    if ((!(this->stateFlags1 & PLAYER_STATE1_SHIELDING) || gPlayerAttackWhileTargeting) &&
+        (Player_GetMeleeWeaponHeld(this) != 0)) {
         if (sUseHeldItem ||
             ((this->actor.category != ACTORCAT_PLAYER) && CHECK_BTN_ALL(sControlInput->press.button, BTN_B))) {
             return 1;
@@ -12115,8 +12125,19 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
         sUseHeldItem = sHeldItemButtonIsHeldDown = 0;
         sSavedCurrentMask = this->currentMask;
 
-        if (this->actionFunc != Player_Action_Roll && this->actionFunc != Player_Action_80842180) {
-            gPlayerRollSprint = 0;
+        // Tras la voltereta Link pasa un momento por la acción de reposo antes de correr; solo se espera unos cuadros.
+        {
+            static u8 sRollSprintIdleFrames = 0;
+            if (this->actionFunc == Player_Action_Idle && gPlayerRollSprint) {
+                if (++sRollSprintIdleFrames > 8) {
+                    gPlayerRollSprint = 0;
+                }
+            } else {
+                sRollSprintIdleFrames = 0;
+                if (this->actionFunc != Player_Action_Roll && this->actionFunc != Player_Action_80842180) {
+                    gPlayerRollSprint = 0;
+                }
+            }
         }
 
         if (GameInteractor_Should(VB_EXECUTE_PLAYER_ACTION_FUNC, !(this->stateFlags3 & PLAYER_STATE3_PAUSE_ACTION_FUNC),
@@ -12704,6 +12725,17 @@ void func_8084AEEC(Player* this, f32* arg1, f32 arg2, s16 arg3) {
 
     temp2 = (R_RUN_SPEED_LIMIT / 100.0f) * 0.8f;
     GameInteractor_Should(VB_PLAYER_MODIFY_SWIM_SPEED, true, this, &temp2, sControlInput != NULL);
+    if (arg1 == &this->linearVelocity) {
+        if (gPlayerImpulseTimer != 0) {
+            const f32 impulseBoost = 1.0f + 0.5f * (gPlayerImpulseTimer / 20.0f);
+            temp2 *= impulseBoost;
+            arg2 *= impulseBoost;
+        }
+        if (gPlayerImpulseKick) {
+            *arg1 = temp2;
+            gPlayerImpulseKick = 0;
+        }
+    }
     if (*arg1 > temp2) {
         *arg1 = temp2;
     }
@@ -13209,7 +13241,8 @@ void Player_Action_8084BF1C(Player* this, PlayState* play) {
         phi_f2 = -1.0f;
     }
 
-    this->skelAnime.playSpeed = phi_f2 * phi_f0 + phi_f2 * CVarGetInteger(CVAR_ENHANCEMENT("ClimbSpeed"), 0);
+    this->skelAnime.playSpeed = phi_f2 * phi_f0 + phi_f2 * CVarGetInteger(CVAR_ENHANCEMENT("ClimbSpeed"), 0) +
+                                phi_f2 * 2.5f * (gPlayerImpulseTimer / 20.0f);
 
     if (this->av2.actionVar2 >= 0) {
         if ((this->actor.wallPoly != NULL) && (this->actor.wallBgId != BGCHECK_SCENE)) {

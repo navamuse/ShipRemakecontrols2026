@@ -107,6 +107,8 @@ void ApplyRemakeControlPreset() {
     CVarSetInteger(CVAR_ENHANCEMENT("QuickItemWheel"), 1);
     // Carrera tras la voltereta, como en el remake.
     CVarSetInteger(CVAR_ENHANCEMENT("RollSprint"), 1);
+    // Impulso al nadar y al trepar con la X de Nintendo (Y de Xbox).
+    CVarSetInteger(CVAR_ENHANCEMENT("RemakeImpulse"), 1);
 
     // HUD del remake: se ocultan los botones C amarillos y el objeto equipado se dibuja en un recuadro propio.
     CVarSetInteger(CVAR_ENHANCEMENT("RemakeHud"), 1);
