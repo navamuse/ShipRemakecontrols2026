@@ -1204,6 +1204,15 @@ static void RegisterQuickItemWheel() {
         } else {
             sReleasedFrames = 0;
         }
+        // Con la flecha cargada el juego dispara al SOLTAR el gatillo. Por eso, en el cuadro del cancelar el gatillo
+        // se deja apretado (el juego sale del apuntado y descarta la flecha sin gastarla) y la máscara empieza en el
+        // cuadro siguiente.
+        static u16 sDeferredIgnore = 0;
+        if (sDeferredIgnore != 0) {
+            sIgnoredItemButtons |= sDeferredIgnore;
+            sDeferredIgnore = 0;
+            sReleasedFrames = 0;
+        }
         u16 newlyIgnored = 0;
         gPlayerPutAwayRequest = 0;
         if (!sWheelOpen) {
@@ -1211,7 +1220,7 @@ static void RegisterQuickItemWheel() {
             if (player != nullptr && (player->stateFlags1 & PLAYER_STATE1_FIRST_PERSON)) {
                 const bool cancel = CHECK_BTN_ALL(input->press.button, BTN_DRIGHT);
                 if (cancel) {
-                    newlyIgnored = itemButtonsHeld;
+                    sDeferredIgnore = itemButtonsHeld;
                 }
                 input->cur.button &= ~(BTN_A | BTN_B);
                 input->press.button &= ~(BTN_A | BTN_B);
