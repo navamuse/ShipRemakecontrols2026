@@ -533,6 +533,21 @@ static void DrawDpadCluster(PlayState* play) {
         ellipse(ImVec2(nc.x + h * 0.46f, nc.y + h * 0.30f), h * 0.50f, h * 0.27f, 0.45f, wing);
         dl->AddCircleFilled(nc, h * 0.30f, body, 16);
     }
+
+    // Botas de hierro (cruz abajo): interruptor para ponérselas y quitárselas. Solo las usa el adulto y el hexágono
+    // aparece una vez que las tienes; se ilumina mientras las llevas puestas.
+    if (!LINK_IS_CHILD && CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_IRON - 1)) {
+        auto it = itemMapping.find(ITEM_BOOTS_IRON);
+        if (it != itemMapping.end()) {
+            const float r = u * 0.050f;
+            const ImVec2 bc(acc.x, acc.y + u * 0.080f + u * 0.082f);
+            const bool lit = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) == EQUIP_VALUE_BOOTS_IRON;
+            DrawHexSlot(dl, bc, r, lit, a);
+            const float h = r * 0.78f;
+            dl->AddImage(ItemIconTexture(it->second), ImVec2(bc.x - h, bc.y - h), ImVec2(bc.x + h, bc.y + h),
+                         ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
+        }
+    }
 }
 
 // Recuadro del objeto equipado arriba a la derecha, como en el HUD del remake: el objeto con su munición,
