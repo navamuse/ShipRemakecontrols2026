@@ -30,6 +30,7 @@ extern "C" {
 extern PlayState* gPlayState;
 extern u8 gPlayerNearLadder;
 extern u8 gPlayerPutAwayRequest;
+extern u8 gPauseOpenOnMap;
 extern void Inventory_ChangeEquipment(s16, u16);
 extern void Player_SetEquipmentData(PlayState*, Player*);
 extern void func_808328EC(Player*, u16);
@@ -82,7 +83,7 @@ ImTextureID AgonyIconTexture() {
             }
         }
     }
-    return gui->HasTextureByName(hdName) ? gui->GetTextureByName(hdName) : ImTextureID(0);
+    return gui->HasTextureByName(hdName) ? gui->GetTextureByName(hdName) : nullptr;
 }
 
 constexpr int kAgeReqNone = 9;
@@ -604,7 +605,7 @@ static void DrawDpadCluster(PlayState* play) {
     // juego haría vibrar el mando. Solo lee la distancia que el juego ya calcula.
     if (CHECK_QUEST_ITEM(QUEST_STONE_OF_AGONY)) {
         const ImTextureID tex = AgonyIconTexture();
-        if (tex != ImTextureID(0)) {
+        if (tex != nullptr) {
             // Como en el remake: más pequeño y separado de la cruceta, en una posición fija más abajo.
             const float r = u * 0.036f;
             const ImVec2 sc(acc.x, acc.y + u * 0.080f + u * 0.082f + u * 0.135f);
@@ -617,6 +618,46 @@ static void DrawDpadCluster(PlayState* play) {
             dl->AddImage(tex, ImVec2(sc.x - h, sc.y - h), ImVec2(sc.x + h, sc.y + h), ImVec2(0, 0), ImVec2(1, 1),
                          IM_COL32(255, 255, 255, ia));
         }
+    }
+}
+
+// Barra de aire como en el remake: junto a Link mientras estás sumergido, con seis tramos azules que se vacían de
+// arriba abajo. Solo lee el tiempo bajo el agua que el juego ya cuenta (300 cuadros hasta ahogarse).
+static void DrawAirBar(PlayState* play) {
+    if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 ||
+        play->csCtx.state != CS_STATE_IDLE) {
+        return;
+    }
+    Player* player = GET_PLAYER(play);
+    if (player == nullptr || !(player->stateFlags2 & PLAYER_STATE2_UNDERWATER) || player->underwaterTimer == 0) {
+        return;
+    }
+    s16 sx = 0;
+    s16 sy = 0;
+    Actor_GetScreenPos(play, &player->actor, &sx, &sy);
+
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const float u = std::min(vp->Size.x, vp->Size.y);
+    const float cx = vp->Pos.x + vp->Size.x * (static_cast<float>(sx) / 320.0f) - u * 0.11f;
+    const float cy = vp->Pos.y + vp->Size.y * (static_cast<float>(sy) / 240.0f) + u * 0.09f;
+    const float w = u * 0.022f;
+    const float h = u * 0.085f;
+    const ImVec2 mn(cx - w * 0.5f, cy - h * 0.5f);
+    const ImVec2 mx(cx + w * 0.5f, cy + h * 0.5f);
+
+    const float air = std::clamp(1.0f - static_cast<float>(player->underwaterTimer) / 300.0f, 0.0f, 1.0f);
+    const int segments = 6;
+    const int filled = static_cast<int>(std::ceil(air * segments));
+
+    dl->AddRectFilled(mn, mx, IM_COL32(24, 24, 24, 225), w * 0.12f);
+    dl->AddRect(mn, mx, IM_COL32(120, 100, 70, 230), w * 0.12f, 0, w * 0.10f);
+    const float pad = w * 0.18f;
+    const float segH = (h - pad * 2.0f) / segments;
+    for (int i = 0; i < filled; i++) {
+        const float y1 = mx.y - pad - segH * i;
+        const float y0 = y1 - segH + w * 0.08f;
+        dl->AddRectFilled(ImVec2(mn.x + pad, y0), ImVec2(mx.x - pad, y1), IM_COL32(96, 176, 232, 240));
     }
 }
 
@@ -737,6 +778,7 @@ void Window::Draw() {
         DrawHudItemSlot(play);
         DrawActionPrompt(play);
         DrawDpadCluster(play);
+        DrawAirBar(play);
     }
     if (!CVAR_QUICK_WHEEL_VALUE || !CanOpenWheel(play)) {
         sWheelOpen = false;
@@ -926,6 +968,45 @@ static void UpdatePauseTabButtons(PlayState* play, Input* input) {
     }
 }
 
+static bool sPrevBack = false;
+static bool sPrevR3 = false;
+
+// Menos/Back abre el mapa y R3 centra la cámara detrás de Link (como el remake). La cámara se centra con el mismo
+// gesto del juego que al fijar objetivo sin enemigo (Z), mientras R3 está apretado.
+static void UpdateMapAndCameraButtons(PlayState* play, Input* input) {
+    bool back = false;
+    bool r3 = false;
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        if (!SDL_IsGameController(i)) {
+            continue;
+        }
+        SDL_GameController* pad = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
+        if (pad != nullptr) {
+            back = back || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK) != 0;
+            r3 = r3 || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_RIGHTSTICK) != 0;
+        }
+    }
+    const bool backPress = back && !sPrevBack;
+    const bool r3Press = r3 && !sPrevR3;
+    sPrevBack = back;
+    sPrevR3 = r3;
+    gPauseOpenOnMap = 0;
+    if (play->pauseCtx.state != 0 || sWheelOpen || play->msgCtx.msgMode != 0) {
+        return;
+    }
+    if (backPress) {
+        gPauseOpenOnMap = 1;
+        input->cur.button |= BTN_START;
+        input->press.button |= BTN_START;
+    }
+    if (r3) {
+        input->cur.button |= BTN_Z;
+        if (r3Press) {
+            input->press.button |= BTN_Z;
+        }
+    }
+}
+
 static void RegisterQuickItemWheel() {
     // Mientras la fila está abierta el juego queda en pausa: ningún actor se actualiza.
     COND_HOOK(ShouldActorUpdate, CVAR_QUICK_WHEEL_VALUE, [](void*, bool* result) {
@@ -991,6 +1072,7 @@ static void RegisterQuickItemWheel() {
         input->cur.button &= ~BTN_DRIGHT;
         input->press.button &= ~BTN_DRIGHT;
         UpdatePauseTabButtons(play, input);
+        UpdateMapAndCameraButtons(play, input);
         // Cruceta del remake: se asigna sola y la cruz abajo alterna las botas de hierro.
         if (gSaveContext.gameMode == 0 && CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
             AutoAssignDpad();
