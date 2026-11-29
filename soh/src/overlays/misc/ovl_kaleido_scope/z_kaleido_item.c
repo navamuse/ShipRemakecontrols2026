@@ -681,6 +681,16 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
                          CHECK_BTN_ALL(input->cur.button, BTN_CUP))) {
                         buttonsToCheck |= BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT;
                     }
+                    // Controles del remake: la A equipa el objeto en el botón de objeto (los de la cruceta se asignan
+                    // solos). La Lupa, las máscaras y las ocarinas no se equipan a mano.
+                    bool remakeEquip = CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheel"), 0) &&
+                                       CVarGetInteger(CVAR_ENHANCEMENT("RemakeHud"), 0) &&
+                                       gCurrentItemCyclingSlot != cursorSlot && cursorItem != ITEM_LENS &&
+                                       cursorItem != ITEM_OCARINA_FAIRY && cursorItem != ITEM_OCARINA_TIME &&
+                                       !(cursorItem >= ITEM_MASK_KEATON && cursorItem <= ITEM_MASK_TRUTH);
+                    if (remakeEquip) {
+                        buttonsToCheck |= BTN_A;
+                    }
                     if (CHECK_BTN_ANY(input->press.button, buttonsToCheck)) {
                         if (CHECK_AGE_REQ_SLOT(cursorSlot) && (cursorItem != ITEM_SOLD_OUT) &&
                             (cursorItem != ITEM_NONE)) {
@@ -815,6 +825,11 @@ void KaleidoScope_SetupItemEquip(PlayState* play, u16 item, u16 slot, s16 animX,
         pauseCtx->equipTargetCBtn = 1;
     } else if (CHECK_BTN_ALL(input->press.button, BTN_CRIGHT)) {
         pauseCtx->equipTargetCBtn = 2;
+    } else if (CHECK_BTN_ALL(input->press.button, BTN_A) && CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheel"), 0) &&
+               CVarGetInteger(CVAR_ENHANCEMENT("RemakeHud"), 0)) {
+        // La A equipa en el botón de objeto del remake (C-Abajo por defecto, el mismo que usa el gatillo derecho).
+        int target = CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelTarget"), 1);
+        pauseCtx->equipTargetCBtn = target < 0 ? 0 : (target > 2 ? 2 : target);
     } else if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0)) {
         if (CHECK_BTN_ALL(input->press.button, BTN_DUP)) {
             pauseCtx->equipTargetCBtn = 3;
