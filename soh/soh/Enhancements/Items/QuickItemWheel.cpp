@@ -500,25 +500,6 @@ static void DrawDpadCluster(PlayState* play) {
                               ImVec2(nc.x + h * 0.8f, nc.y + h * 0.5f), wing);
         dl->AddCircleFilled(nc, h * 0.40f, naviCalls ? IM_COL32(255, 255, 255, a) : IM_COL32(170, 170, 170, a), 16);
     }
-
-    // Botas (cruz abajo): las que llevas puestas; iluminado con las de hierro.
-    {
-        const float r = u * 0.038f;
-        const ImVec2 c(acc.x, acc.y + u * 0.185f);
-        // Solo se muestra si tienes botas con las que cambiar (de hierro o voladoras), sin dejar el hueco vacío.
-        if (!CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_IRON - 1) &&
-            !CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_HOVER - 1)) {
-            return;
-        }
-        const int boots = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS);
-        DrawHexSlot(dl, c, r, boots == EQUIP_VALUE_BOOTS_IRON, a);
-        auto it = itemMapping.find(static_cast<uint32_t>(ITEM_BOOTS_KOKIRI + (boots - 1)));
-        if (it != itemMapping.end()) {
-            const float h = r * 0.74f;
-            dl->AddImage(ItemIconTexture(it->second), ImVec2(c.x - h, c.y - h), ImVec2(c.x + h, c.y + h),
-                         ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, LINK_IS_CHILD ? a / 2 : a));
-        }
-    }
 }
 
 // Recuadro del objeto equipado arriba a la derecha, como en el HUD del remake: el objeto con su munición,
