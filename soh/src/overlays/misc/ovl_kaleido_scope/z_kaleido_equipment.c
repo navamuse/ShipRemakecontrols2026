@@ -201,6 +201,27 @@ void KaleidoScope_DrawEquipment(PlayState* play) {
         }
     }
 
+    // Controles del remake: las botas que van en la cruceta (abajo) llevan un marco amarillo.
+    if (KaleidoScope_RemakeBadgesOn() && LINK_IS_ADULT) {
+        const s32 iron = CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_IRON - 1);
+        const s32 hover = CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_HOVER - 1);
+        const s32 wantsHover = CVarGetInteger(CVAR_ENHANCEMENT("RemakeBoots"), 0) != 0;
+        s32 dpadBoots = 0;
+        if (hover && (wantsHover || !iron)) {
+            dpadBoots = 2;
+        } else if (iron) {
+            dpadBoots = 1;
+        }
+        if (dpadBoots != 0) {
+            gDPPipeSync(POLY_OPA_DISP++);
+            gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 196, 168, 84, pauseCtx->alpha);
+            gSPVertex(POLY_OPA_DISP++, &pauseCtx->equipVtx[3 * 16 + 4 + 4 * dpadBoots], 4, 0);
+            POLY_OPA_DISP = KaleidoScope_QuadTextureIA8(POLY_OPA_DISP, gEquippedItemOutlineTex, 32, 32, 0);
+            gDPPipeSync(POLY_OPA_DISP++);
+            gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, ZREG(39), ZREG(40), ZREG(41), pauseCtx->alpha);
+        }
+    }
+
     if ((pauseCtx->state == 6) && (pauseCtx->unk_1E4 == 0) && (pauseCtx->pageIndex == PAUSE_EQUIP)) {
         bool dpad = (CVarGetInteger(CVAR_SETTING("DPadOnPause"), 0) && !CHECK_BTN_ALL(input->cur.button, BTN_CUP));
         bool pauseAnyCursor =
