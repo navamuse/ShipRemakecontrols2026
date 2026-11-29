@@ -377,24 +377,11 @@ static void DrawActionPrompt(PlayState* play) {
     if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 || play->msgCtx.msgMode != 0) {
         return;
     }
-    // Solo acciones de interacción (examinar, hablar, abrir...): atacar, saltar, guardar el arma y similares que
-    // aparecen al moverse no se muestran.
+    // Se muestran todas las acciones del juego salvo "Atacar" al caminar; con un enemigo fijado sí aparece.
     const u16 action = play->interfaceCtx.unk_1F0;
-    const char* label = nullptr;
-    switch (action) {
-        case DO_ACTION_ATTACK:
-        case DO_ACTION_RETURN:
-        case DO_ACTION_JUMP:
-        case DO_ACTION_DIVE:
-        case DO_ACTION_FASTER:
-        case DO_ACTION_DOWN:
-        case DO_ACTION_STOP:
-        case DO_ACTION_PUTAWAY:
-        case DO_ACTION_REEL:
-            break;
-        default:
-            label = ActionLabel(action);
-            break;
+    const char* label = ActionLabel(action);
+    if (action == DO_ACTION_ATTACK && GET_PLAYER(play)->focusActor == nullptr) {
+        label = nullptr;
     }
     float alpha = std::clamp(static_cast<float>(play->interfaceCtx.aAlpha) / 255.0f, 0.0f, 1.0f);
     // Escaleras y paredes trepables: el juego original no muestra acción, el remake sí.
