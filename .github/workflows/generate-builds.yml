@@ -2,6 +2,7 @@ name: generate-builds
 on:
   push:
   pull_request:
+  workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -44,6 +45,8 @@ jobs:
         retention-days: 3
 
   build-macos:
+    # Solo en ejecuciones manuales (Run workflow): en cada subida se compila solo Windows para ir más rápido
+    if: github.event_name == 'workflow_dispatch'
     needs: generate-soh-otr
     runs-on: macos-15
     steps:
@@ -87,6 +90,7 @@ jobs:
           readme.txt
 
   build-linux:
+    if: github.event_name == 'workflow_dispatch'
     needs: generate-soh-otr
     strategy:
       fail-fast: false
