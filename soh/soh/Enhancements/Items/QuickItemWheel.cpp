@@ -465,11 +465,13 @@ static void DrawDpadCluster(PlayState* play) {
     {
         const float y = acc.y + u * 0.080f;
         const float h = u * 0.030f;
-        const float dx = u * 0.056f;
+        const float dx = u * 0.058f;   // ocarina a la izquierda de la cruz
+        const float dxNavi = u * 0.052f; // Navi a la derecha
         const uint8_t oc = gSaveContext.equips.buttonItems[6];
         auto it = itemMapping.find(oc);
         if (oc != ITEM_NONE && it != itemMapping.end()) {
-            dl->AddImage(ItemIconTexture(it->second), ImVec2(acc.x - dx - h, y - h), ImVec2(acc.x - dx + h, y + h),
+            const float oh = h * 1.12f;
+            dl->AddImage(ItemIconTexture(it->second), ImVec2(acc.x - dx - oh, y - oh), ImVec2(acc.x - dx + oh, y + oh),
                          ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
         }
         // Cruz: cuatro puntos blancos.
@@ -490,15 +492,29 @@ static void DrawDpadCluster(PlayState* play) {
                                   ImVec2(d.x - ax * t * 0.2f - ay * t * 0.7f, d.y - ay * t * 0.2f - ax * t * 0.7f),
                                   IM_COL32(60, 56, 50, a));
         }
-        // Navi: destello con dos alas; brillante solo cuando te llama.
+        // Navi como en el remake: cuatro alas redondeadas (dos grandes arriba, dos pequeñas abajo) y un cuerpo
+        // redondo al centro; gris tenue en reposo y blanca cuando te llama.
         const bool naviCalls = play->interfaceCtx.naviCalling != 0;
-        const ImVec2 nc(acc.x + dx, y);
-        const ImU32 wing = naviCalls ? IM_COL32(255, 255, 255, a) : IM_COL32(150, 150, 150, a * 3 / 4);
-        dl->AddTriangleFilled(ImVec2(nc.x - h * 0.1f, nc.y + h * 0.1f), ImVec2(nc.x - h * 1.1f, nc.y - h * 0.8f),
-                              ImVec2(nc.x - h * 0.8f, nc.y + h * 0.5f), wing);
-        dl->AddTriangleFilled(ImVec2(nc.x + h * 0.1f, nc.y + h * 0.1f), ImVec2(nc.x + h * 1.1f, nc.y - h * 0.8f),
-                              ImVec2(nc.x + h * 0.8f, nc.y + h * 0.5f), wing);
-        dl->AddCircleFilled(nc, h * 0.40f, naviCalls ? IM_COL32(255, 255, 255, a) : IM_COL32(170, 170, 170, a), 16);
+        const ImVec2 nc(acc.x + dxNavi, y);
+        const ImU32 wing = naviCalls ? IM_COL32(255, 255, 255, a) : IM_COL32(205, 205, 205, a * 85 / 100);
+        const ImU32 body = naviCalls ? IM_COL32(255, 255, 255, a) : IM_COL32(150, 150, 150, a);
+        auto ellipse = [&](ImVec2 c, float rx, float ry, float rot, ImU32 col) {
+            ImVec2 pts[16];
+            const float cr = std::cos(rot);
+            const float sr = std::sin(rot);
+            for (int i = 0; i < 16; i++) {
+                const float ang = 6.2831853f * i / 16.0f;
+                const float ex = rx * std::cos(ang);
+                const float ey = ry * std::sin(ang);
+                pts[i] = ImVec2(c.x + ex * cr - ey * sr, c.y + ex * sr + ey * cr);
+            }
+            dl->AddConvexPolyFilled(pts, 16, col);
+        };
+        ellipse(ImVec2(nc.x - h * 0.62f, nc.y - h * 0.34f), h * 0.74f, h * 0.36f, 0.61f, wing);
+        ellipse(ImVec2(nc.x + h * 0.62f, nc.y - h * 0.34f), h * 0.74f, h * 0.36f, -0.61f, wing);
+        ellipse(ImVec2(nc.x - h * 0.46f, nc.y + h * 0.30f), h * 0.50f, h * 0.27f, -0.45f, wing);
+        ellipse(ImVec2(nc.x + h * 0.46f, nc.y + h * 0.30f), h * 0.50f, h * 0.27f, 0.45f, wing);
+        dl->AddCircleFilled(nc, h * 0.30f, body, 16);
     }
 }
 
