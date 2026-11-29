@@ -402,12 +402,15 @@ static void DrawActionPrompt(PlayState* play) {
     const float r = minSide * 0.030f;                   // radio de la A
     const float d = r * 1.40f;                          // distancia de X / Y / B al centro del rombo
     const ImVec2 mid(vp->Pos.x + vp->Size.x * 0.575f, vp->Pos.y + vp->Size.y * 0.80f);
-    const ImVec2 aPos(mid.x + r * 1.30f, mid.y);
+    // Guardar el arma y salir del apuntado van en la B (la A de Xbox); el resto de acciones, en la A.
+    const bool isB = action == DO_ACTION_PUTAWAY || action == DO_ACTION_RETURN;
+    const ImVec2 aPos = isB ? ImVec2(mid.x, mid.y + d) : ImVec2(mid.x + r * 1.30f, mid.y);
+    const char* key = isB ? "B" : "A";
 
     // Fondo circular oscuro muy sutil detrás del rombo.
     dl->AddCircleFilled(mid, d + r * 0.55f, IM_COL32(0, 0, 0, a / 6), 32);
 
-    // Franja de la acción: sale de la A hacia la derecha.
+    // Franja de la acción: sale del botón activo hacia la derecha.
     const float fs = r * 0.95f;
     const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, label);
     const float padX = r * 0.45f;
@@ -416,20 +419,23 @@ static void DrawActionPrompt(PlayState* play) {
     dl->AddRectFilled(pillMin, pillMax, IM_COL32(8, 8, 8, a * 6 / 10), r * 0.62f);
     DrawShadowedText(dl, font, fs, ImVec2(aPos.x + r * 1.25f, aPos.y - ts.y * 0.5f), IM_COL32(255, 255, 255, a), label);
 
-    // X arriba, Y izquierda, B abajo: letras grises tenues.
+    // Los otros tres botones quedan como letras grises tenues: X arriba, Y izquierda y B abajo (o A a la derecha
+    // cuando la acción es de la B).
     const float lf = r * 0.72f;
     const ImU32 grey = IM_COL32(190, 190, 190, a * 55 / 100);
-    const struct { const char* t; float dx; float dy; } others[3] = { { "X", 0.0f, -d }, { "Y", -d, 0.0f }, { "B", 0.0f, d } };
+    const struct { const char* t; float dx; float dy; } others[3] = { { "X", 0.0f, -d },
+                                                                      { "Y", -d, 0.0f },
+                                                                      { isB ? "A" : "B", isB ? d : 0.0f, isB ? 0.0f : d } };
     for (const auto& o : others) {
         const ImVec2 sz = font->CalcTextSizeA(lf, FLT_MAX, 0.0f, o.t);
         dl->AddText(font, lf, ImVec2(mid.x + o.dx - sz.x * 0.5f, mid.y + o.dy - sz.y * 0.5f), grey, o.t);
     }
 
-    // A: círculo crema con aro negro grueso y letra negra.
+    // Botón activo: círculo crema con aro negro grueso y letra negra.
     dl->AddCircleFilled(aPos, r * 1.08f, IM_COL32(10, 10, 10, a), 32);
     dl->AddCircleFilled(aPos, r * 0.90f, IM_COL32(245, 240, 228, a), 32);
-    const ImVec2 asz = font->CalcTextSizeA(r * 1.15f, FLT_MAX, 0.0f, "A");
-    dl->AddText(font, r * 1.15f, ImVec2(aPos.x - asz.x * 0.5f, aPos.y - asz.y * 0.5f), IM_COL32(20, 20, 20, a), "A");
+    const ImVec2 asz = font->CalcTextSizeA(r * 1.15f, FLT_MAX, 0.0f, key);
+    dl->AddText(font, r * 1.15f, ImVec2(aPos.x - asz.x * 0.5f, aPos.y - asz.y * 0.5f), IM_COL32(20, 20, 20, a), key);
 }
 
 static void DrawHexSlot(ImDrawList* dl, ImVec2 c, float r, bool lit, int a) {
