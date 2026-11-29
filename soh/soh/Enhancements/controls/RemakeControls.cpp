@@ -89,6 +89,18 @@ void ApplyRemakeControlPreset() {
 
     // El stick derecho pasa a mover la cámara y el selector rápido queda activo.
     CVarSetInteger(CVAR_SETTING("FreeLook.Enabled"), 1);
+    // Apuntar con el stick derecho, moverse mientras se apunta, ejes sin invertir y cámara al 130 %.
+    CVarSetInteger(CVAR_SETTING("Controls.RightStickAim"), 1);
+    CVarSetInteger(CVAR_SETTING("MoveInFirstPerson"), 1);
+    CVarSetInteger(CVAR_SETTING("Controls.InvertAimingXAxis"), 0);
+    CVarSetInteger(CVAR_SETTING("Controls.InvertAimingYAxis"), 0);
+    CVarSetInteger(CVAR_SETTING("Controls.InvertShieldAimingXAxis"), 0);
+    CVarSetInteger(CVAR_SETTING("Controls.InvertShieldAimingYAxis"), 0);
+    CVarSetInteger(CVAR_SETTING("Controls.InvertZAimingYAxis"), 0);
+    CVarSetInteger(CVAR_SETTING("FreeLook.InvertXAxis"), 0);
+    CVarSetInteger(CVAR_SETTING("FreeLook.InvertYAxis"), 0);
+    CVarSetFloat(CVAR_SETTING("FreeLook.CameraSensitivity.X"), 1.3f);
+    CVarSetFloat(CVAR_SETTING("FreeLook.CameraSensitivity.Y"), 1.3f);
     CVarSetInteger(CVAR_ENHANCEMENT("QuickItemWheel"), 1);
 
     // HUD del remake: se ocultan los botones C amarillos y el objeto equipado se dibuja en un recuadro propio.

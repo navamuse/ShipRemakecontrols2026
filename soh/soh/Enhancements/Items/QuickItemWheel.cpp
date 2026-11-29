@@ -1,6 +1,7 @@
 #include "QuickItemWheel.h"
 
 #include <libultraship/bridge/consolevariablebridge.h>
+#include <SDL2/SDL.h>
 #include <ship/Context.h>
 #include <fast/Fast3dGui.h>
 #include <fast/resource/type/Texture.h>
@@ -374,6 +375,22 @@ static void DrawActionPrompt(PlayState* play) {
         return;
     }
     const float alpha = std::clamp(static_cast<float>(play->interfaceCtx.aAlpha) / 255.0f, 0.0f, 1.0f);
+    // Solo acciones de interacción (examinar, hablar, abrir...): atacar, saltar, guardar el arma y similares que
+    // aparecen al moverse no se muestran.
+    switch (play->interfaceCtx.unk_1F0) {
+        case DO_ACTION_ATTACK:
+        case DO_ACTION_RETURN:
+        case DO_ACTION_JUMP:
+        case DO_ACTION_DIVE:
+        case DO_ACTION_FASTER:
+        case DO_ACTION_DOWN:
+        case DO_ACTION_STOP:
+        case DO_ACTION_PUTAWAY:
+        case DO_ACTION_REEL:
+            return;
+        default:
+            break;
+    }
     const char* label = ActionLabel(play->interfaceCtx.unk_1F0);
     if (alpha <= 0.0f || label == nullptr) {
         return;
@@ -623,7 +640,9 @@ static void DrawHudItemSlot(PlayState* play) {
 
 void Window::Draw() {
     PlayState* play = gPlayState;
-    if (CVAR_REMAKE_HUD_VALUE) {
+    // El HUD propio no se dibuja encima del menú de Ship.
+    const bool shipMenuOpen = Ship::Context::GetRawInstance()->GetWindow()->GetGui()->GetMenuOrMenubarVisible();
+    if (CVAR_REMAKE_HUD_VALUE && !shipMenuOpen) {
         DrawHudItemSlot(play);
         DrawActionPrompt(play);
         DrawDpadCluster(play);
@@ -777,6 +796,43 @@ void Window::Draw() {
 
 } // namespace QuickItemWheel
 
+// En el menú de pausa LB / RB cambian de pestaña (izquierda / derecha). Ambos llegan al juego como L, así que se leen
+// directo del mando; Z y R (el gatillo izquierdo) se quitan para que no cambien de pestaña por su cuenta.
+static bool sPrevLB = false;
+static bool sPrevRB = false;
+
+static void UpdatePauseTabButtons(PlayState* play, Input* input) {
+    bool lb = false;
+    bool rb = false;
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        if (!SDL_IsGameController(i)) {
+            continue;
+        }
+        SDL_GameController* pad = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
+        if (pad != nullptr) {
+            lb = lb || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER) != 0;
+            rb = rb || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) != 0;
+        }
+    }
+    const bool lbPress = lb && !sPrevLB;
+    const bool rbPress = rb && !sPrevRB;
+    sPrevLB = lb;
+    sPrevRB = rb;
+    if (play->pauseCtx.state == 0) {
+        return;
+    }
+    input->cur.button &= ~(BTN_L | BTN_Z | BTN_R);
+    input->press.button &= ~(BTN_L | BTN_Z | BTN_R);
+    if (lbPress) {
+        input->cur.button |= BTN_Z;
+        input->press.button |= BTN_Z;
+    }
+    if (rbPress) {
+        input->cur.button |= BTN_R;
+        input->press.button |= BTN_R;
+    }
+}
+
 static void RegisterQuickItemWheel() {
     // Mientras la fila está abierta el juego queda en pausa: ningún actor se actualiza.
     COND_HOOK(ShouldActorUpdate, CVAR_QUICK_WHEEL_VALUE, [](void*, bool* result) {
@@ -811,6 +867,7 @@ static void RegisterQuickItemWheel() {
         }
         input->cur.button &= ~BTN_DRIGHT;
         input->press.button &= ~BTN_DRIGHT;
+        UpdatePauseTabButtons(play, input);
         // Cruceta del remake: se asigna sola y la cruz abajo alterna las botas de hierro.
         if (gSaveContext.gameMode == 0 && CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
             AutoAssignDpad();
