@@ -464,13 +464,13 @@ static void DrawDpadCluster(PlayState* play) {
     // Fila: ocarina (cruz izquierda), icono de cruz y Navi (cruz derecha).
     {
         const float y = acc.y + u * 0.080f;
-        const float h = u * 0.030f;
+        const float h = u * 0.0255f;
         const float dx = u * 0.058f;   // ocarina a la izquierda de la cruz
         const float dxNavi = u * 0.052f; // Navi a la derecha
         const uint8_t oc = gSaveContext.equips.buttonItems[6];
         auto it = itemMapping.find(oc);
         if (oc != ITEM_NONE && it != itemMapping.end()) {
-            const float oh = h * 1.12f;
+            const float oh = h * 1.10f;
             dl->AddImage(ItemIconTexture(it->second), ImVec2(acc.x - dx - oh, y - oh), ImVec2(acc.x - dx + oh, y + oh),
                          ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
         }
