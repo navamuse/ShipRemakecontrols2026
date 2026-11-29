@@ -70,13 +70,6 @@ struct WheelEntry {
     uint8_t item;
 };
 
-// Items: objetos (L/R). Accessories: Lupa de la Verdad y máscaras (cruz arriba), como en el remake.
-enum class Mode { Items, Accessories };
-Mode sMode = Mode::Items;
-// Fotogramas pendientes en los que el juego recibe C-Derecha para usar el accesorio recién elegido.
-int sUseAccessoryFrames = 0;
-constexpr int kAccessoryButton = 2; // C-Derecha, oculto en el HUD del remake
-
 bool sWheelOpen = false;
 bool sCancelled = false;
 int sSelected = 0;
@@ -96,7 +89,7 @@ bool IsAccessory(uint8_t item) {
     return item == ITEM_LENS || (item >= ITEM_MASK_KEATON && item <= ITEM_MASK_TRUTH);
 }
 
-void BuildEntries(Mode mode) {
+void BuildEntries() {
     sEntries.clear();
     for (int slot = 0; slot < kSlotCount; slot++) {
         uint8_t item = gSaveContext.inventory.items[slot];
@@ -106,7 +99,8 @@ void BuildEntries(Mode mode) {
         if (!SlotMeetsAge(slot)) {
             continue;
         }
-        if (IsAccessory(item) != (mode == Mode::Accessories)) {
+        // Lupa de la Verdad y máscaras no van en el selector: se asignan a la cruceta desde el menú de objetos.
+        if (IsAccessory(item)) {
             continue;
         }
         if (itemMapping.find(item) == itemMapping.end()) {
@@ -220,33 +214,6 @@ const char* DisplayName(uint8_t item) {
 }
 
 // Cruz abajo: cambia entre las botas que tienes (Kokiri, de Hierro y Voladoras), sin pasar por el menú de pausa.
-void CycleBoots(PlayState* play) {
-    if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 || play->msgCtx.msgMode != 0 ||
-        play->transitionTrigger != TRANS_TRIGGER_OFF || play->csCtx.state != CS_STATE_IDLE) {
-        return;
-    }
-    Player* player = GET_PLAYER(play);
-    if (player->stateFlags1 & (PLAYER_STATE1_INPUT_DISABLED | PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_IN_CUTSCENE |
-                               PLAYER_STATE1_TALKING | PLAYER_STATE1_DEAD) ||
-        player->stateFlags2 & PLAYER_STATE2_OCARINA_PLAYING) {
-        return;
-    }
-    const int current = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS);
-    for (int step = 1; step <= 3; step++) {
-        const int next = ((current - 1 + step) % 3) + 1; // 1 Kokiri, 2 Hierro, 3 Voladoras
-        // Las botas de hierro y las voladoras son solo para Link adulto.
-        if (LINK_IS_CHILD && next != EQUIP_VALUE_BOOTS_KOKIRI) {
-            continue;
-        }
-        if (next != current && CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, next - 1)) {
-            Inventory_ChangeEquipment(EQUIP_TYPE_BOOTS, next);
-            Player_SetEquipmentData(play, player);
-            func_808328EC(player, next == EQUIP_VALUE_BOOTS_IRON ? NA_SE_PL_WALK_HEAVYBOOTS : NA_SE_PL_CHANGE_ARMS);
-            return;
-        }
-    }
-}
-
 void PlayChime(uint16_t sfx) {
     Audio_PlaySfxGeneral(sfx, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale,
                          &gSfxDefaultReverb);
@@ -344,22 +311,6 @@ static void DrawHudItemSlot(PlayState* play) {
                          IM_COL32(255, 255, 255, a), buf);
     }
 
-    // Accesorio equipado (Lupa de la Verdad o máscara), arriba a la izquierda bajo la barra de magia.
-    {
-        const uint8_t accessory = gSaveContext.equips.buttonItems[kAccessoryButton + 1];
-        auto accIt = itemMapping.find(accessory);
-        if (accessory != ITEM_NONE && accIt != itemMapping.end()) {
-            const float abox = box * 0.74f;
-            const ImVec2 amn(vp->Pos.x + minSide * 0.07f, vp->Pos.y + minSide * 0.22f);
-            const ImVec2 amx(amn.x + abox, amn.y + abox);
-            dl->AddRectFilled(amn, amx, IM_COL32(24, 20, 16, static_cast<int>(alpha * 215.0f)), abox * 0.1f);
-            dl->AddRect(amn, amx, IM_COL32(210, 200, 180, a), abox * 0.1f, 0, abox * 0.035f);
-            const float apad = abox * 0.12f;
-            dl->AddImage(ItemIconTexture(accIt->second), ImVec2(amn.x + apad, amn.y + apad),
-                         ImVec2(amx.x - apad, amx.y - apad), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
-        }
-    }
-
     // Pestaña "R" arriba: recuerda que L/R eligen el objeto.
     const float tab = box * 0.26f;
     const ImVec2 tabMin(mn.x + box * 0.5f - tab * 0.5f, mn.y - tab * 1.15f);
@@ -388,24 +339,20 @@ void Window::Draw() {
 
     Input* input = &play->state.input[0];
     const bool lHeld = CHECK_BTN_ALL(input->cur.button, BTN_L);
-    const bool upHeld = CHECK_BTN_ALL(input->cur.button, BTN_DUP);
     const int itemTarget = std::clamp(CVAR_QUICK_WHEEL_TARGET_VALUE, 0, 2);
     const float dt = ImGui::GetIO().DeltaTime;
 
-    // L o R abren los objetos; la cruz arriba abre los accesorios (Lupa de la Verdad y máscaras).
-    if (!sWheelOpen && !sCancelled && (lHeld || upHeld)) {
-        const Mode mode = lHeld ? Mode::Items : Mode::Accessories;
-        BuildEntries(mode);
+    // L o R abren el selector de objetos.
+    if (!sWheelOpen && !sCancelled && lHeld) {
+        BuildEntries();
         if (sEntries.empty()) {
             return;
         }
-        sMode = mode;
         sWheelOpen = true;
         sSelected = 0;
         sLastStickDir = 0;
         sRepeatTimer = 0.0f;
-        const int target = (mode == Mode::Items) ? itemTarget : kAccessoryButton;
-        const uint8_t equippedSlot = gSaveContext.equips.cButtonSlots[target];
+        const uint8_t equippedSlot = gSaveContext.equips.cButtonSlots[itemTarget];
         for (size_t i = 0; i < sEntries.size(); i++) {
             if (sEntries[i].slot == equippedSlot) {
                 sSelected = static_cast<int>(i);
@@ -414,15 +361,14 @@ void Window::Draw() {
         sScroll = static_cast<float>(sSelected);
     }
 
-    if (!lHeld && !upHeld) {
+    if (!lHeld) {
         sCancelled = false;
     }
 
     if (!sWheelOpen) {
         return;
     }
-    const bool held = (sMode == Mode::Items) ? lHeld : upHeld;
-    const int target = (sMode == Mode::Items) ? itemTarget : kAccessoryButton;
+    const int target = itemTarget;
 
     const int count = static_cast<int>(sEntries.size());
 
@@ -435,20 +381,11 @@ void Window::Draw() {
     }
 
     // Soltar L confirma.
-    if (!held) {
+    if (!lHeld) {
         if (sSelected >= 0 && sSelected < count) {
             const WheelEntry& entry = sEntries[sSelected];
-            if (sMode == Mode::Items) {
-                if (entry.slot != gSaveContext.equips.cButtonSlots[target]) {
-                    EquipToButton(play, entry.item, entry.slot, target);
-                    PlayChime(NA_SE_SY_DECIDE);
-                }
-            } else {
-                // Accesorio: se equipa y se usa al instante; elegir de nuevo el que ya llevas lo quita (Lupa, máscara).
-                if (entry.slot != gSaveContext.equips.cButtonSlots[target]) {
-                    EquipToButton(play, entry.item, entry.slot, target);
-                }
-                sUseAccessoryFrames = 1;
+            if (entry.slot != gSaveContext.equips.cButtonSlots[target]) {
+                EquipToButton(play, entry.item, entry.slot, target);
                 PlayChime(NA_SE_SY_DECIDE);
             }
         }
@@ -539,8 +476,7 @@ void Window::Draw() {
 
     // Ayuda de controles.
     DrawCenteredText(dl, font, minSide * 0.034f, ImVec2(center.x, vp->Pos.y + vp->Size.y * 0.88f),
-                     IM_COL32(230, 230, 230, 255), sMode == Mode::Items ? "Stick: Seleccionar     Soltar L o R: Equipar     B: Atras"
-                                                  : "Stick: Seleccionar     Soltar cruz arriba: Usar     B: Atras");
+                     IM_COL32(230, 230, 230, 255), "Stick: Seleccionar     Soltar L o R: Equipar     B: Atras");
 }
 
 } // namespace QuickItemWheel
@@ -560,12 +496,6 @@ static void RegisterQuickItemWheel() {
             return;
         }
         Input* input = &play->state.input[0];
-        // Accesorio recién elegido: el juego recibe C-Derecha un fotograma para usarlo (Lupa, máscara).
-        if (sUseAccessoryFrames > 0) {
-            sUseAccessoryFrames--;
-            input->cur.button |= BTN_CRIGHT;
-            input->press.button |= BTN_CRIGHT;
-        }
         // B del remake (A de Xbox, llega como D-Derecha): cancela el apuntado sin disparar. El juego nunca ve D-Derecha.
         if (CHECK_BTN_ALL(input->press.button, BTN_DRIGHT) && !sWheelOpen) {
             Player* player = GET_PLAYER(play);
@@ -576,10 +506,6 @@ static void RegisterQuickItemWheel() {
         }
         input->cur.button &= ~BTN_DRIGHT;
         input->press.button &= ~BTN_DRIGHT;
-        // Cruz abajo: cambiar de botas.
-        if (!sWheelOpen && CHECK_BTN_ALL(input->press.button, BTN_DDOWN)) {
-            CycleBoots(play);
-        }
         sRawRightX = static_cast<float>(input->cur.right_stick_x);
         if (sWheelOpen) {
             input->cur.right_stick_x = 0;
