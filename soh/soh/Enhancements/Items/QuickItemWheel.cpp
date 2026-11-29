@@ -234,6 +234,10 @@ void CycleBoots(PlayState* play) {
     const int current = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS);
     for (int step = 1; step <= 3; step++) {
         const int next = ((current - 1 + step) % 3) + 1; // 1 Kokiri, 2 Hierro, 3 Voladoras
+        // Las botas de hierro y las voladoras son solo para Link adulto.
+        if (LINK_IS_CHILD && next != EQUIP_VALUE_BOOTS_KOKIRI) {
+            continue;
+        }
         if (next != current && CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, next - 1)) {
             Inventory_ChangeEquipment(EQUIP_TYPE_BOOTS, next);
             Player_SetEquipmentData(play, player);
@@ -562,6 +566,16 @@ static void RegisterQuickItemWheel() {
             input->cur.button |= BTN_CRIGHT;
             input->press.button |= BTN_CRIGHT;
         }
+        // B del remake (A de Xbox, llega como D-Derecha): cancela el apuntado sin disparar. El juego nunca ve D-Derecha.
+        if (CHECK_BTN_ALL(input->press.button, BTN_DRIGHT) && !sWheelOpen) {
+            Player* player = GET_PLAYER(play);
+            if (player != nullptr && (player->stateFlags1 & PLAYER_STATE1_FIRST_PERSON)) {
+                input->cur.button |= BTN_B;
+                input->press.button |= BTN_B;
+            }
+        }
+        input->cur.button &= ~BTN_DRIGHT;
+        input->press.button &= ~BTN_DRIGHT;
         // Cruz abajo: cambiar de botas.
         if (!sWheelOpen && CHECK_BTN_ALL(input->press.button, BTN_DDOWN)) {
             CycleBoots(play);

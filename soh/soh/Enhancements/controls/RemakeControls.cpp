@@ -24,7 +24,7 @@
 //   Remake (Switch)          Botón físico (Xbox)      Botón N64
 //   Y  atacar                X  (izquierda)           B
 //   A  acciones / rodar      B  (derecha)             A
-//   B  guardar objeto        A  (abajo)               (reservado, sin función)
+//   B  guardar objeto        A  (abajo)               D-Derecha interno (cancela el apuntado)
 //   X  saltar                Y  (arriba)              (reservado, desactivado)
 //   ZL fijar objetivo        LT                       Z + R (fija el objetivo y levanta el escudo)
 //   ZR usar objeto           RT                       C-Abajo (el único objeto equipado)
@@ -76,6 +76,8 @@ void ApplyRemakeControlPreset() {
     addButton(BTN_DDOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN);
     addButton(BTN_DLEFT, SDL_CONTROLLER_BUTTON_DPAD_LEFT);
     addButton(BTN_CUP, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
+    // B del remake (A de Xbox): sin función propia; el selector la usa para cancelar el apuntado.
+    addButton(BTN_DRIGHT, SDL_CONTROLLER_BUTTON_A);
     addTrigger(BTN_Z, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
     addTrigger(BTN_R, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
     addTrigger(BTN_CDOWN, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
@@ -93,6 +95,8 @@ void ApplyRemakeControlPreset() {
     CVarSetInteger(CVAR_ENHANCEMENT("RemakeHud"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("RemakeMinimapAlwaysOn"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 1);
+    // La cruceta del HUD (con la ocarina a la izquierda) solo se dibuja con este ajuste.
+    CVarSetInteger(CVAR_ENHANCEMENT("DpadEquips"), 1);
     CVarSetInteger(CVAR_COSMETIC("HUD.CLeftButton.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.CDownButton.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.CRightButton.PosType"), HIDDEN);
