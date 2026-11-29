@@ -344,6 +344,8 @@ void Player_Action_CsAction(Player* this, PlayState* play);
 
 #pragma region[SoH]
 u8 gWalkSpeedToggle;
+// Link está de frente a una escalera o pared trepable (lo usa el HUD del remake para mostrar "Escalar").
+u8 gPlayerNearLadder;
 
 // Sets a flag according to which type of flag is specified in player->pendingFlag.flagType
 // and which flag is specified in player->pendingFlag.flagID.
@@ -7819,6 +7821,9 @@ s32 Player_ActionHandler_5(Player* this, PlayState* play) {
     if (!(this->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR) &&
         (this->actor.bgCheckFlags & BGCHECKFLAG_PLAYER_WALL_INTERACT) && (sShapeYawToTouchedWall < 0x3000)) {
 
+        gPlayerNearLadder = (this->yDistToLedge >= 79.0f) &&
+                            (sTouchedWallFlags & (WALL_FLAG_LADDER | WALL_FLAG_CLIMBABLE)) != 0;
+
         if (((this->linearVelocity > 0.0f) && func_8083EC18(this, play, sTouchedWallFlags)) ||
             Player_TryEnteringCrawlspace(this, play, sTouchedWallFlags)) {
             return true;
@@ -12072,6 +12077,7 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
                                PLAYER_STATE2_STATIONARY_LADDER | PLAYER_STATE2_FROZEN | PLAYER_STATE2_DO_ACTION_ENTER |
                                PLAYER_STATE2_DO_ACTION_DOWN | PLAYER_STATE2_REFLECTION);
         this->stateFlags3 &= ~PLAYER_STATE3_CHECK_FLOOR_WATER_COLLISION;
+        gPlayerNearLadder = 0;
 
         func_80847298(this);
         Player_ProcessControlStick(play, this);

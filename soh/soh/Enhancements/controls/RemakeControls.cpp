@@ -17,6 +17,7 @@
 #include <ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h>
 
 #include "soh/cvar_prefixes.h"
+#include "soh/ShipInit.hpp"
 #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
 
 // Esquema del remake traducido a botones del N64, para un mando con disposición Xbox:
@@ -119,4 +120,8 @@ void ApplyRemakeControlPreset() {
     CVarSetInteger(CVAR_COSMETIC("HUD.AButton.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.BButton.PosType"), HIDDEN);
     CVarSave();
+
+    // Estos ajustes registran sus enlaces al iniciar; se vuelven a registrar para que funcionen sin reiniciar.
+    ShipInit::Init(CVAR_SETTING("MoveInFirstPerson"));
+    ShipInit::Init(CVAR_ENHANCEMENT("QuickItemWheel"));
 }

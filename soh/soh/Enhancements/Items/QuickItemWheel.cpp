@@ -28,6 +28,7 @@ extern "C" {
 #include "variables.h"
 #include "functions.h"
 extern PlayState* gPlayState;
+extern u8 gPlayerNearLadder;
 extern void Inventory_ChangeEquipment(s16, u16);
 extern void Player_SetEquipmentData(PlayState*, Player*);
 extern void func_808328EC(Player*, u16);
@@ -88,8 +89,10 @@ bool SlotMeetsAge(int slot) {
     return gSlotAgeReqs[slot] == kAgeReqNone || gSlotAgeReqs[slot] == gSaveContext.linkAge;
 }
 
+// Objetos que no van en el selector: la Lupa, las máscaras y las ocarinas (como en el remake, van en la cruceta).
 bool IsAccessory(uint8_t item) {
-    return item == ITEM_LENS || (item >= ITEM_MASK_KEATON && item <= ITEM_MASK_TRUTH);
+    return item == ITEM_LENS || item == ITEM_OCARINA_FAIRY || item == ITEM_OCARINA_TIME ||
+           (item >= ITEM_MASK_KEATON && item <= ITEM_MASK_TRUTH);
 }
 
 void BuildEntries() {
@@ -371,13 +374,14 @@ static const char* ActionLabel(u16 action) {
 // franja oscura translúcida, y X / Y / B quedan como letras grises tenues alrededor. Solo aparece cuando hay una
 // acción (examinar, hablar, abrir...) y sigue la transparencia del HUD.
 static void DrawActionPrompt(PlayState* play) {
-    if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0) {
+    if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 || play->msgCtx.msgMode != 0) {
         return;
     }
-    const float alpha = std::clamp(static_cast<float>(play->interfaceCtx.aAlpha) / 255.0f, 0.0f, 1.0f);
     // Solo acciones de interacción (examinar, hablar, abrir...): atacar, saltar, guardar el arma y similares que
     // aparecen al moverse no se muestran.
-    switch (play->interfaceCtx.unk_1F0) {
+    const u16 action = play->interfaceCtx.unk_1F0;
+    const char* label = nullptr;
+    switch (action) {
         case DO_ACTION_ATTACK:
         case DO_ACTION_RETURN:
         case DO_ACTION_JUMP:
@@ -387,11 +391,17 @@ static void DrawActionPrompt(PlayState* play) {
         case DO_ACTION_STOP:
         case DO_ACTION_PUTAWAY:
         case DO_ACTION_REEL:
-            return;
+            break;
         default:
+            label = ActionLabel(action);
             break;
     }
-    const char* label = ActionLabel(play->interfaceCtx.unk_1F0);
+    float alpha = std::clamp(static_cast<float>(play->interfaceCtx.aAlpha) / 255.0f, 0.0f, 1.0f);
+    // Escaleras y paredes trepables: el juego original no muestra acción, el remake sí.
+    if (label == nullptr && gPlayerNearLadder && !(GET_PLAYER(play)->stateFlags1 & PLAYER_STATE1_CLIMBING_LADDER)) {
+        label = ActionLabel(DO_ACTION_CLIMB);
+        alpha = std::clamp(static_cast<float>(play->interfaceCtx.cDownAlpha) / 255.0f, 0.0f, 1.0f);
+    }
     if (alpha <= 0.0f || label == nullptr) {
         return;
     }
@@ -874,9 +884,10 @@ static void RegisterQuickItemWheel() {
                 const bool cancel = CHECK_BTN_ALL(input->press.button, BTN_DRIGHT);
                 input->cur.button &= ~(BTN_A | BTN_B);
                 input->press.button &= ~(BTN_A | BTN_B);
+                // Se cancela con la A del juego: con la B el juego daba un espadazo al salir del apuntado.
                 if (cancel) {
-                    input->cur.button |= BTN_B;
-                    input->press.button |= BTN_B;
+                    input->cur.button |= BTN_A;
+                    input->press.button |= BTN_A;
                 }
             }
         }
