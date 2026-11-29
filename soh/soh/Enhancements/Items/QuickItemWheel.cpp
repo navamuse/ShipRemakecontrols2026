@@ -412,7 +412,7 @@ static void DrawDpadCluster(PlayState* play) {
     ImGuiViewport* vp = ImGui::GetMainViewport();
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const float u = std::min(vp->Size.x, vp->Size.y);
-    const ImVec2 acc(vp->Pos.x + u * 0.114f, vp->Pos.y + u * 0.265f);
+    const ImVec2 acc(vp->Pos.x + u * 0.140f, vp->Pos.y + u * 0.265f);
 
     // Accesorio (cruz arriba): Lupa de la Verdad o máscara.
     {
@@ -433,7 +433,7 @@ static void DrawDpadCluster(PlayState* play) {
     {
         const float y = acc.y + u * 0.080f;
         const float h = u * 0.030f;
-        const float dx = u * 0.062f;
+        const float dx = u * 0.056f;
         const uint8_t oc = gSaveContext.equips.buttonItems[6];
         auto it = itemMapping.find(oc);
         if (oc != ITEM_NONE && it != itemMapping.end()) {
