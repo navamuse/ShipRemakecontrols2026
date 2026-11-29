@@ -8,9 +8,6 @@ s16 sKaleidoSetupKscpPos1[] = { PAUSE_MAP, PAUSE_QUEST, PAUSE_EQUIP, PAUSE_ITEM 
 f32 sKaleidoSetupEyeX1[] = { -64.0f, 0.0f, 64.0f, 0.0f };
 f32 sKaleidoSetupEyeZ1[] = { 0.0f, -64.0f, 0.0f, 64.0f };
 
-// El mod de controles del remake lo activa para abrir la pausa directamente en el mapa (botón Menos/Back).
-u8 gPauseOpenOnMap = 0;
-
 void KaleidoSetup_Update(PlayState* play) {
     PauseContext* pauseCtx = &play->pauseCtx;
     Input* input = &play->state.input[0];
@@ -40,18 +37,6 @@ void KaleidoSetup_Update(PlayState* play) {
 
             pauseCtx->unk_1EA = 0;
             pauseCtx->unk_1E4 = 1;
-
-            if (gPauseOpenOnMap) {
-                gPauseOpenOnMap = 0;
-                // Se parte de la página desde la que el cambio normal de páginas termina en el mapa.
-                const s16* table = ZREG(48) == 0 ? sKaleidoSetupKscpPos0 : sKaleidoSetupKscpPos1;
-                for (s16 i = 0; i < 4; i++) {
-                    if (table[i] == PAUSE_MAP) {
-                        pauseCtx->pageIndex = i;
-                        break;
-                    }
-                }
-            }
 
             if (ZREG(48) == 0) {
                 pauseCtx->eye.x = sKaleidoSetupEyeX0[pauseCtx->pageIndex];

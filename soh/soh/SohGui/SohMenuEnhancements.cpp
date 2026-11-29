@@ -923,8 +923,12 @@ void SohMenu::AddMenuEnhancements() {
                 .Tooltip(
                     "Replaces the gamepad bindings with the 2026 remake layout: ZR uses the equipped item, L opens the "
                     "quick item select, ZL targets, right stick moves the camera and D-pad right talks to Navi. "
-                    "Keyboard bindings are not changed. X (jump) and holding A (run) are reserved and do nothing yet."))
+                    "Keyboard bindings are not changed. X (jump) is reserved and does nothing yet."))
         .Callback([](WidgetInfo& info) { ApplyRemakeControlPreset(); });
+    AddWidget(path, "Sprint After Roll (Remake Style)", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("RollSprint"))
+        .Options(CheckboxOptions().Tooltip(
+            "Keep holding A after a roll to run a bit faster. Releasing A (or stopping) ends the sprint."));
     AddWidget(path, "Assignable Shields, Tunics and Boots", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("AssignableTunicsAndBoots"))
         .Options(CheckboxOptions().Tooltip("Allows equipping Shields, Tunics and Boots to C-Buttons/D-pad."));

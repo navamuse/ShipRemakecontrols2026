@@ -105,6 +105,8 @@ void ApplyRemakeControlPreset() {
     CVarSetFloat(CVAR_SETTING("FreeLook.CameraSensitivity.X"), 1.3f);
     CVarSetFloat(CVAR_SETTING("FreeLook.CameraSensitivity.Y"), 1.3f);
     CVarSetInteger(CVAR_ENHANCEMENT("QuickItemWheel"), 1);
+    // Carrera tras la voltereta, como en el remake.
+    CVarSetInteger(CVAR_ENHANCEMENT("RollSprint"), 1);
 
     // HUD del remake: se ocultan los botones C amarillos y el objeto equipado se dibuja en un recuadro propio.
     CVarSetInteger(CVAR_ENHANCEMENT("RemakeHud"), 1);

@@ -348,6 +348,9 @@ u8 gWalkSpeedToggle;
 u8 gPlayerNearLadder;
 // El HUD del remake pide guardar el arma (B del remake) aunque Link esté caminando.
 u8 gPlayerPutAwayRequest;
+// Carrera tras la voltereta (opción del remake): se activa al terminar la voltereta con A apretada y dura mientras se
+// mantenga A y Link siga corriendo.
+u8 gPlayerRollSprint;
 
 // Sets a flag according to which type of flag is specified in player->pendingFlag.flagType
 // and which flag is specified in player->pendingFlag.flagID.
@@ -8893,6 +8896,13 @@ void Player_Action_80842180(Player* this, PlayState* play) {
         Player_GetMovementSpeedAndYaw(this, &speedTarget, &yawTarget, SPEED_MODE_CURVED, play);
 
         if (!func_8083C484(this, &speedTarget, &yawTarget)) {
+            if (gPlayerRollSprint) {
+                if (!CHECK_BTN_ALL(sControlInput->cur.button, BTN_A) || speedTarget == 0.0f) {
+                    gPlayerRollSprint = 0;
+                } else {
+                    speedTarget *= 1.25f;
+                }
+            }
             if (GameInteractor_Should(VB_PLAYER_MODIFY_RUN_SPEED, true, this, &speedTarget, &yawTarget)) {
                 func_8083DF68(this, speedTarget, yawTarget);
                 func_8083DDC8(this, play);
@@ -9853,6 +9863,8 @@ void Player_Action_Roll(Player* this, PlayState* play) {
 
             if ((this->skelAnime.curFrame < 15.0f) || !Player_ActionHandler_7(this, play)) {
                 if (this->skelAnime.curFrame >= 20.0f) {
+                    gPlayerRollSprint =
+                        CVarGetInteger(CVAR_ENHANCEMENT("RollSprint"), 0) && CHECK_BTN_ALL(sControlInput->cur.button, BTN_A);
                     func_8083A060(this, play);
 
                     return;
@@ -12102,6 +12114,10 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
         sInvWaterSpeedFactor = 1.0f / sWaterSpeedFactor;
         sUseHeldItem = sHeldItemButtonIsHeldDown = 0;
         sSavedCurrentMask = this->currentMask;
+
+        if (this->actionFunc != Player_Action_Roll && this->actionFunc != Player_Action_80842180) {
+            gPlayerRollSprint = 0;
+        }
 
         if (GameInteractor_Should(VB_EXECUTE_PLAYER_ACTION_FUNC, !(this->stateFlags3 & PLAYER_STATE3_PAUSE_ACTION_FUNC),
                                   this, input)) {

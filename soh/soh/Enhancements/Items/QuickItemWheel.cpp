@@ -30,7 +30,6 @@ extern "C" {
 extern PlayState* gPlayState;
 extern u8 gPlayerNearLadder;
 extern u8 gPlayerPutAwayRequest;
-extern u8 gPauseOpenOnMap;
 extern void Inventory_ChangeEquipment(s16, u16);
 extern void Player_SetEquipmentData(PlayState*, Player*);
 extern void func_808328EC(Player*, u16);
@@ -132,7 +131,10 @@ void BuildEntries() {
 }
 
 // Cuántos objetos hay en el selector y en qué posición está el equipado (para los cuadraditos del HUD).
-void CountSelectable(uint8_t equippedSlot, int* count, int* index) {
+uint8_t ButtonItemFor(uint8_t item);
+uint8_t EquippedSlotFor(const WheelEntry& entry);
+
+void CountSelectable(uint8_t equippedSlot, uint8_t equippedButtonItem, int* count, int* index) {
     *count = 0;
     *index = 0;
     const bool onHorse = IsOnHorse();
@@ -145,7 +147,8 @@ void CountSelectable(uint8_t equippedSlot, int* count, int* index) {
             itemMapping.find(item) == itemMapping.end()) {
             continue;
         }
-        if (slot == equippedSlot) {
+        const WheelEntry entry = { static_cast<uint8_t>(slot), item };
+        if (EquippedSlotFor(entry) == equippedSlot && ButtonItemFor(item) == equippedButtonItem) {
             *index = *count;
         }
         (*count)++;
@@ -165,6 +168,16 @@ uint8_t ButtonItemFor(uint8_t item) {
         default:
             return item;
     }
+}
+
+// Ranura que queda guardada en el botón C para esta entrada: las flechas mágicas, sin "flechas separadas", se guardan
+// en la ranura del arco aunque en el selector tengan su propia ranura.
+uint8_t EquippedSlotFor(const WheelEntry& entry) {
+    if ((entry.item == ITEM_ARROW_FIRE || entry.item == ITEM_ARROW_ICE || entry.item == ITEM_ARROW_LIGHT) &&
+        !CVarGetInteger(CVAR_ENHANCEMENT("SeparateArrows"), 0)) {
+        return SLOT_BOW;
+    }
+    return entry.slot;
 }
 
 // Misma lógica que el menú de pausa (KaleidoScope_UpdateItemEquip) para equipar a un botón C.
@@ -610,6 +623,8 @@ static void DrawDpadCluster(PlayState* play) {
 
 // Barra de aire como en el remake: junto a Link mientras estás sumergido, con seis tramos azules que se vacían de
 // arriba abajo. Solo lee el tiempo bajo el agua que el juego ya cuenta (300 cuadros hasta ahogarse).
+static bool gAirBarTotalReset = true;
+
 static void DrawAirBar(PlayState* play) {
     if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 ||
         play->csCtx.state != CS_STATE_IDLE) {
@@ -617,6 +632,7 @@ static void DrawAirBar(PlayState* play) {
     }
     Player* player = GET_PLAYER(play);
     if (player == nullptr || !(player->stateFlags2 & PLAYER_STATE2_UNDERWATER) || player->underwaterTimer == 0) {
+        gAirBarTotalReset = true;
         return;
     }
     // Con la túnica Zora no hay peligro de ahogo, así que no hay barra.
@@ -637,22 +653,26 @@ static void DrawAirBar(PlayState* play) {
     const ImVec2 mn(cx - w * 0.5f, cy - h * 0.5f);
     const ImVec2 mx(cx + w * 0.5f, cy + h * 0.5f);
 
-    // La barra sigue las dos fases reales del juego: 1) aire (sin botas de hierro 300 cuadros = 15 s; con botas el
-    // peligro empieza a los 80 = 4 s), 2) cuenta atrás de ahogo (el reloj del juego: la mitad de la vida en segundos).
-    static int sHazardStartSeconds = 0;
+    // Una sola barra con el tiempo total hasta ahogarse, en segundos del juego: primero el aire (sin botas de hierro
+    // 15 s; con botas el peligro empieza a los 4 s) y luego la cuenta atrás de ahogo del juego (la mitad de la vida en
+    // segundos). Así la barra baja de continuo y sus segundos coinciden con el reloj del juego.
+    static float sTotalSeconds = 0.0f;
+    if (gAirBarTotalReset) {
+        sTotalSeconds = 0.0f;
+        gAirBarTotalReset = false;
+    }
     const bool hazardTimer = gSaveContext.timerState >= TIMER_STATE_ENV_HAZARD_INIT &&
                              gSaveContext.timerState <= TIMER_STATE_ENV_HAZARD_TICK;
-    float air;
+    const float limitTicks = player->currentBoots == PLAYER_BOOTS_IRON ? 80.0f : 300.0f;
+    float remaining;
     if (hazardTimer) {
-        sHazardStartSeconds = std::max<int>(sHazardStartSeconds, gSaveContext.timerSeconds);
-        air = sHazardStartSeconds > 0
-                  ? std::clamp(static_cast<float>(gSaveContext.timerSeconds) / sHazardStartSeconds, 0.0f, 1.0f)
-                  : 0.0f;
+        remaining = static_cast<float>(gSaveContext.timerSeconds);
     } else {
-        sHazardStartSeconds = 0;
-        const float limit = player->currentBoots == PLAYER_BOOTS_IRON ? 80.0f : 300.0f;
-        air = std::clamp(1.0f - static_cast<float>(player->underwaterTimer) / limit, 0.0f, 1.0f);
+        remaining = std::max(0.0f, limitTicks - static_cast<float>(player->underwaterTimer)) / 20.0f +
+                    static_cast<float>(gSaveContext.health >> 1);
     }
+    sTotalSeconds = std::max(sTotalSeconds, remaining);
+    const float air = sTotalSeconds > 0.0f ? std::clamp(remaining / sTotalSeconds, 0.0f, 1.0f) : 0.0f;
     const int segments = 6;
     const int filled = static_cast<int>(std::ceil(air * segments));
 
@@ -749,7 +769,8 @@ static void DrawHudItemSlot(PlayState* play) {
     {
         int count = 0;
         int index = 0;
-        CountSelectable(gSaveContext.equips.cButtonSlots[target], &count, &index);
+        CountSelectable(gSaveContext.equips.cButtonSlots[target], gSaveContext.equips.buttonItems[target + 1], &count,
+                        &index);
         const float sq = tab * 0.32f;
         const float step = tab * 0.62f;
         const float cy = mn.y - tab * 0.62f;
@@ -812,7 +833,7 @@ void Window::Draw() {
         sRepeatTimer = 0.0f;
         const uint8_t equippedSlot = gSaveContext.equips.cButtonSlots[itemTarget];
         for (size_t i = 0; i < sEntries.size(); i++) {
-            if (sEntries[i].slot == equippedSlot &&
+            if (EquippedSlotFor(sEntries[i]) == equippedSlot &&
                 ButtonItemFor(sEntries[i].item) == gSaveContext.equips.buttonItems[itemTarget + 1]) {
                 sSelected = static_cast<int>(i);
             }
@@ -843,7 +864,7 @@ void Window::Draw() {
     if (!lHeld) {
         if (sSelected >= 0 && sSelected < count) {
             const WheelEntry& entry = sEntries[sSelected];
-            if (entry.slot != gSaveContext.equips.cButtonSlots[target] ||
+            if (EquippedSlotFor(entry) != gSaveContext.equips.cButtonSlots[target] ||
                 ButtonItemFor(entry.item) != gSaveContext.equips.buttonItems[target + 1]) {
                 EquipToButton(play, entry.item, entry.slot, target);
                 PlayChime(NA_SE_SY_DECIDE);
@@ -991,13 +1012,11 @@ static void UpdatePauseTabButtons(PlayState* play, Input* input) {
     }
 }
 
-static bool sPrevBack = false;
 static bool sPrevR3 = false;
 
 // Menos/Back abre el mapa y R3 centra la cámara detrás de Link (como el remake). La cámara se centra con el mismo
 // gesto del juego que al fijar objetivo sin enemigo (Z), mientras R3 está apretado.
 static void UpdateMapAndCameraButtons(PlayState* play, Input* input) {
-    bool back = false;
     bool r3 = false;
     for (int i = 0; i < SDL_NumJoysticks(); i++) {
         if (!SDL_IsGameController(i)) {
@@ -1005,22 +1024,13 @@ static void UpdateMapAndCameraButtons(PlayState* play, Input* input) {
         }
         SDL_GameController* pad = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
         if (pad != nullptr) {
-            back = back || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK) != 0;
             r3 = r3 || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_RIGHTSTICK) != 0;
         }
     }
-    const bool backPress = back && !sPrevBack;
     const bool r3Press = r3 && !sPrevR3;
-    sPrevBack = back;
     sPrevR3 = r3;
-    gPauseOpenOnMap = 0;
     if (play->pauseCtx.state != 0 || sWheelOpen || play->msgCtx.msgMode != 0) {
         return;
-    }
-    if (backPress) {
-        gPauseOpenOnMap = 1;
-        input->cur.button |= BTN_START;
-        input->press.button |= BTN_START;
     }
     if (r3) {
         input->cur.button |= BTN_Z;
@@ -1098,6 +1108,22 @@ static void RegisterQuickItemWheel() {
         }
         input->cur.button &= ~sIgnoredItemButtons;
         input->press.button &= ~sIgnoredItemButtons;
+        // Fuera del juego normal (menús, cuadros de texto, ocarina) la B del remake (A de Xbox) es "atrás": llega como
+        // D-Derecha y se traduce a la B del juego; sin esto la ocarina no se podía guardar.
+        {
+            Player* backPlayer = GET_PLAYER(play);
+            const bool backContext =
+                play->pauseCtx.state != 0 || play->msgCtx.msgMode != 0 ||
+                (backPlayer != nullptr && (backPlayer->stateFlags2 & PLAYER_STATE2_OCARINA_PLAYING));
+            if (backContext) {
+                if (input->cur.button & BTN_DRIGHT) {
+                    input->cur.button |= BTN_B;
+                }
+                if (input->press.button & BTN_DRIGHT) {
+                    input->press.button |= BTN_B;
+                }
+            }
+        }
         input->cur.button &= ~BTN_DRIGHT;
         input->press.button &= ~BTN_DRIGHT;
         // A caballo el juego pone el arco (u otro objeto) en el botón B de forma temporal. Como en el remake, el gatillo
