@@ -449,11 +449,12 @@ static void DrawDpadCluster(PlayState* play) {
     {
         const float r = u * 0.050f;
         const uint8_t item = gSaveContext.equips.buttonItems[4];
+        // Como en el remake, el hexágono del accesorio solo aparece cuando hay un accesorio.
         const bool lit = (item == ITEM_LENS && play->actorCtx.lensActive) ||
                          (item != ITEM_LENS && item != ITEM_NONE && GET_PLAYER(play)->currentMask != PLAYER_MASK_NONE);
-        DrawHexSlot(dl, acc, r, lit, a);
         auto it = itemMapping.find(item);
         if (item != ITEM_NONE && it != itemMapping.end()) {
+            DrawHexSlot(dl, acc, r, lit, a);
             const float h = r * 0.78f;
             dl->AddImage(ItemIconTexture(it->second), ImVec2(acc.x - h, acc.y - h), ImVec2(acc.x + h, acc.y + h),
                          ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
@@ -504,6 +505,11 @@ static void DrawDpadCluster(PlayState* play) {
     {
         const float r = u * 0.038f;
         const ImVec2 c(acc.x, acc.y + u * 0.185f);
+        // Solo se muestra si tienes botas con las que cambiar (de hierro o voladoras), sin dejar el hueco vacío.
+        if (!CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_IRON - 1) &&
+            !CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_HOVER - 1)) {
+            return;
+        }
         const int boots = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS);
         DrawHexSlot(dl, c, r, boots == EQUIP_VALUE_BOOTS_IRON, a);
         auto it = itemMapping.find(static_cast<uint32_t>(ITEM_BOOTS_KOKIRI + (boots - 1)));
