@@ -67,25 +67,6 @@ ImTextureID ItemIconTexture(const ItemMapEntry& entry) {
     return gui->GetTextureByName(entry.name);
 }
 
-// Icono de la Piedra de Agonía (objeto de misión, no está en la tabla de objetos): se carga igual que los demás.
-ImTextureID AgonyIconTexture() {
-    auto gui = std::dynamic_pointer_cast<Fast::Fast3dGui>(Ship::Context::GetRawInstance()->GetWindow()->GetGui());
-    static bool sTried = false;
-    const char* hdName = "QIW_StoneOfAgony";
-    if (!sTried) {
-        sTried = true;
-        auto res = Ship::Context::GetRawInstance()->GetResourceManager()->LoadResource(
-            "__OTR__textures/icon_item_24_static/gQuestIconStoneOfAgonyTex", false);
-        if (res != nullptr) {
-            auto tex = std::static_pointer_cast<Fast::Texture>(res);
-            if (tex->ImageData != nullptr) {
-                gui->LoadGuiTexture(hdName, *tex, "", ImVec4(1, 1, 1, 1));
-            }
-        }
-    }
-    return gui->HasTextureByName(hdName) ? gui->GetTextureByName(hdName) : nullptr;
-}
-
 constexpr int kAgeReqNone = 9;
 constexpr int kSlotCount = 24;
 constexpr float kStickThreshold = 30.0f;
@@ -599,24 +580,6 @@ static void DrawDpadCluster(PlayState* play) {
             const float h = r * 0.78f;
             dl->AddImage(ItemIconTexture(it->second), ImVec2(bc.x - h, bc.y - h), ImVec2(bc.x + h, bc.y + h),
                          ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
-        }
-    }
-    // Piedra de Agonía: hexágono tenue una vez que la tienes; se ilumina cuando hay un secreto cerca, justo cuando el
-    // juego haría vibrar el mando. Solo lee la distancia que el juego ya calcula.
-    if (CHECK_QUEST_ITEM(QUEST_STONE_OF_AGONY)) {
-        ImTextureID tex = AgonyIconTexture();
-        if (tex != nullptr) {
-            // Como en el remake: más pequeño y separado de la cruceta, en una posición fija más abajo.
-            const float r = u * 0.036f;
-            const ImVec2 sc(acc.x, acc.y + u * 0.080f + u * 0.082f + u * 0.135f);
-            const float dist = GET_PLAYER(play)->closestSecretDistSq;
-            const bool near = dist <= 80000.0f;
-            const float strength = near ? std::clamp(1.0f - dist / 80000.0f, 0.0f, 1.0f) : 0.0f;
-            DrawHexSlot(dl, sc, r, near, a);
-            const float h = r * 0.78f;
-            const int ia = static_cast<int>(a * (0.40f + 0.60f * strength));
-            dl->AddImage(tex, ImVec2(sc.x - h, sc.y - h), ImVec2(sc.x + h, sc.y + h), ImVec2(0, 0), ImVec2(1, 1),
-                         IM_COL32(255, 255, 255, ia));
         }
     }
 }
