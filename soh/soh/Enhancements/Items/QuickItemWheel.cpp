@@ -29,6 +29,7 @@ extern "C" {
 #include "functions.h"
 extern PlayState* gPlayState;
 extern u8 gPlayerNearLadder;
+extern u8 gPlayerPutAwayRequest;
 extern void Inventory_ChangeEquipment(s16, u16);
 extern void Player_SetEquipmentData(PlayState*, Player*);
 extern void func_808328EC(Player*, u16);
@@ -891,11 +892,9 @@ static void RegisterQuickItemWheel() {
                     input->cur.button |= BTN_A;
                     input->press.button |= BTN_A;
                 }
-            } else if (CHECK_BTN_ALL(input->press.button, BTN_DRIGHT) &&
-                       play->interfaceCtx.unk_1F0 == DO_ACTION_PUTAWAY) {
-                // Guardar el arma: el remake lo hace con la B (la A de Xbox); el juego lo espera en su A.
-                input->cur.button |= BTN_A;
-                input->press.button |= BTN_A;
+            } else {
+                // Guardar el arma: el remake lo hace con la B (la A de Xbox), también caminando.
+                gPlayerPutAwayRequest = CHECK_BTN_ALL(input->press.button, BTN_DRIGHT) ? 1 : 0;
             }
         }
         input->cur.button &= ~sIgnoredItemButtons;

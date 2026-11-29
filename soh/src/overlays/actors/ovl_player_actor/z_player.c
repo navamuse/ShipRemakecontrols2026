@@ -346,6 +346,8 @@ void Player_Action_CsAction(Player* this, PlayState* play);
 u8 gWalkSpeedToggle;
 // Link está de frente a una escalera o pared trepable (lo usa el HUD del remake para mostrar "Escalar").
 u8 gPlayerNearLadder;
+// El HUD del remake pide guardar el arma (B del remake) aunque Link esté caminando.
+u8 gPlayerPutAwayRequest;
 
 // Sets a flag according to which type of flag is specified in player->pendingFlag.flagType
 // and which flag is specified in player->pendingFlag.flagID.
@@ -6455,6 +6457,15 @@ void func_8083C148(Player* this, PlayState* play) {
  * even if they occur.
  */
 s32 Player_ActionHandler_Roll(Player* this, PlayState* play) {
+    if (gPlayerPutAwayRequest) {
+        gPlayerPutAwayRequest = 0;
+        if (!sUpperBodyIsBusy && !(this->stateFlags1 & PLAYER_STATE1_ON_HORSE) &&
+            this->heldItemAction >= PLAYER_IA_SWORD_MASTER) {
+            Player_UseItem(play, this, ITEM_NONE);
+        }
+        return false;
+    }
+
     if (!Player_UpdateHostileLockOn(this) && !sUpperBodyIsBusy && !(this->stateFlags1 & PLAYER_STATE1_ON_HORSE) &&
         CHECK_BTN_ALL(sControlInput->press.button, BTN_A)) {
         if (Player_TryRoll(this, play)) {
