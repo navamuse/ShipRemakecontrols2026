@@ -876,7 +876,16 @@ static void RegisterQuickItemWheel() {
         // volvería a apuntar enseguida porque sigue pulsado.
         static u16 sIgnoredItemButtons = 0;
         const u16 itemButtonsHeld = input->cur.button & (BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT);
-        sIgnoredItemButtons &= itemButtonsHeld;
+        // El gatillo analógico puede rebotar cerca del umbral: la máscara solo se da por terminada tras varios cuadros
+        // seguidos con el botón realmente suelto.
+        static u8 sReleasedFrames = 0;
+        if ((sIgnoredItemButtons & itemButtonsHeld) == 0) {
+            if (++sReleasedFrames >= 4) {
+                sIgnoredItemButtons = 0;
+            }
+        } else {
+            sReleasedFrames = 0;
+        }
         u16 newlyIgnored = 0;
         gPlayerPutAwayRequest = 0;
         if (!sWheelOpen) {
@@ -898,9 +907,13 @@ static void RegisterQuickItemWheel() {
                 gPlayerPutAwayRequest = CHECK_BTN_ALL(input->press.button, BTN_DRIGHT) ? 1 : 0;
             }
         }
+        // También en el mismo cuadro del cancelar, para que el juego no vea el gatillo apretado junto con A.
+        sIgnoredItemButtons |= newlyIgnored;
+        if (newlyIgnored != 0) {
+            sReleasedFrames = 0;
+        }
         input->cur.button &= ~sIgnoredItemButtons;
         input->press.button &= ~sIgnoredItemButtons;
-        sIgnoredItemButtons |= newlyIgnored;
         input->cur.button &= ~BTN_DRIGHT;
         input->press.button &= ~BTN_DRIGHT;
         UpdatePauseTabButtons(play, input);
