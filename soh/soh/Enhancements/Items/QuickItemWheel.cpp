@@ -97,11 +97,24 @@ bool IsAccessory(uint8_t item) {
            (item >= ITEM_MASK_KEATON && item <= ITEM_MASK_TRUTH);
 }
 
+// A caballo el juego desactiva los botones C y solo deja el arco (en la B temporal): el selector muestra solo eso.
+bool IsOnHorse() {
+    if (gPlayState == nullptr) {
+        return false;
+    }
+    Player* player = GET_PLAYER(gPlayState);
+    return player != nullptr && (player->stateFlags1 & PLAYER_STATE1_ON_HORSE);
+}
+
 void BuildEntries() {
     sEntries.clear();
+    const bool onHorse = IsOnHorse();
     for (int slot = 0; slot < kSlotCount; slot++) {
         uint8_t item = gSaveContext.inventory.items[slot];
         if (item == ITEM_NONE || item == ITEM_SOLD_OUT) {
+            continue;
+        }
+        if (onHorse && slot != SLOT_BOW) {
             continue;
         }
         if (!SlotMeetsAge(slot)) {
@@ -122,8 +135,12 @@ void BuildEntries() {
 void CountSelectable(uint8_t equippedSlot, int* count, int* index) {
     *count = 0;
     *index = 0;
+    const bool onHorse = IsOnHorse();
     for (int slot = 0; slot < kSlotCount; slot++) {
         const uint8_t item = gSaveContext.inventory.items[slot];
+        if (onHorse && slot != SLOT_BOW) {
+            continue;
+        }
         if (item == ITEM_NONE || item == ITEM_SOLD_OUT || !SlotMeetsAge(slot) || IsAccessory(item) ||
             itemMapping.find(item) == itemMapping.end()) {
             continue;
@@ -338,6 +355,10 @@ void EnsureHidden(const char* cvar) {
 }
 
 void EnsureRemakeHudHidden() {
+    // Mismo criterio para los ajustes que el preset activa: el stick derecho toca las notas de la ocarina.
+    if (CVarGetInteger(CVAR_SETTING("CustomOcarina.RightStick"), 0) == 0) {
+        CVarSetInteger(CVAR_SETTING("CustomOcarina.RightStick"), 1);
+    }
     EnsureHidden(CVAR_COSMETIC("HUD.AButton.PosType"));
     EnsureHidden(CVAR_COSMETIC("HUD.BButton.PosType"));
     EnsureHidden(CVAR_COSMETIC("HUD.CLeftButton.PosType"));
@@ -493,7 +514,10 @@ static void DrawDpadCluster(PlayState* play) {
     ImGuiViewport* vp = ImGui::GetMainViewport();
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const float u = std::min(vp->Size.x, vp->Size.y);
-    const ImVec2 acc(vp->Pos.x + u * 0.140f, vp->Pos.y + u * 0.265f);
+    // Con más de 10 corazones el juego baja la barra de magia (segunda fila de corazones): la cruceta baja con ella
+    // para no quedar tapada.
+    const float rowShift = gSaveContext.healthCapacity > 0xA0 ? u * 0.045f : 0.0f;
+    const ImVec2 acc(vp->Pos.x + u * 0.140f, vp->Pos.y + u * 0.265f + rowShift);
 
     // Accesorio (cruz arriba): Lupa de la Verdad o máscara.
     {
@@ -595,6 +619,10 @@ static void DrawAirBar(PlayState* play) {
     if (player == nullptr || !(player->stateFlags2 & PLAYER_STATE2_UNDERWATER) || player->underwaterTimer == 0) {
         return;
     }
+    // Con la túnica Zora no hay peligro de ahogo, así que no hay barra.
+    if (CUR_EQUIP_VALUE(EQUIP_TYPE_TUNIC) == EQUIP_VALUE_TUNIC_ZORA || CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) != 0) {
+        return;
+    }
     s16 sx = 0;
     s16 sy = 0;
     Actor_GetScreenPos(play, &player->actor, &sx, &sy);
@@ -609,7 +637,22 @@ static void DrawAirBar(PlayState* play) {
     const ImVec2 mn(cx - w * 0.5f, cy - h * 0.5f);
     const ImVec2 mx(cx + w * 0.5f, cy + h * 0.5f);
 
-    const float air = std::clamp(1.0f - static_cast<float>(player->underwaterTimer) / 300.0f, 0.0f, 1.0f);
+    // La barra sigue las dos fases reales del juego: 1) aire (sin botas de hierro 300 cuadros = 15 s; con botas el
+    // peligro empieza a los 80 = 4 s), 2) cuenta atrás de ahogo (el reloj del juego: la mitad de la vida en segundos).
+    static int sHazardStartSeconds = 0;
+    const bool hazardTimer = gSaveContext.timerState >= TIMER_STATE_ENV_HAZARD_INIT &&
+                             gSaveContext.timerState <= TIMER_STATE_ENV_HAZARD_TICK;
+    float air;
+    if (hazardTimer) {
+        sHazardStartSeconds = std::max<int>(sHazardStartSeconds, gSaveContext.timerSeconds);
+        air = sHazardStartSeconds > 0
+                  ? std::clamp(static_cast<float>(gSaveContext.timerSeconds) / sHazardStartSeconds, 0.0f, 1.0f)
+                  : 0.0f;
+    } else {
+        sHazardStartSeconds = 0;
+        const float limit = player->currentBoots == PLAYER_BOOTS_IRON ? 80.0f : 300.0f;
+        air = std::clamp(1.0f - static_cast<float>(player->underwaterTimer) / limit, 0.0f, 1.0f);
+    }
     const int segments = 6;
     const int filled = static_cast<int>(std::ceil(air * segments));
 
@@ -684,8 +727,12 @@ static void DrawHudItemSlot(PlayState* play) {
     }
 
     const float pad = box * 0.12f;
+    // El objeto se ve apagado cuando el juego lo marca como no usable ahora (por ejemplo en el agua o en ciertas zonas)
+    // y con su color normal cuando sí se puede usar.
+    const bool usable = gSaveContext.buttonStatus[target + 1] != BTN_DISABLED;
+    const int tint = usable ? 255 : 90;
     dl->AddImage(ItemIconTexture(it->second), ImVec2(mn.x + pad, mn.y + pad),
-                 ImVec2(mx.x - pad, mx.y - pad), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
+                 ImVec2(mx.x - pad, mx.y - pad), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(tint, tint, tint, a));
 
     const int ammo = GetAmmo(item);
     if (ammo >= 0) {
@@ -921,6 +968,19 @@ static void UpdatePauseTabButtons(PlayState* play, Input* input) {
     }
     input->cur.button &= ~(BTN_L | BTN_Z | BTN_R);
     input->press.button &= ~(BTN_L | BTN_Z | BTN_R);
+    // La cruceta mueve el cursor como el stick. La cruz derecha llega como C-Arriba (es Navi fuera del menú) y el
+    // menú de pausa espera D-Derecha, así que se traduce aquí. Se hace antes de dejar pasar L/R.
+    if (CVarGetInteger(CVAR_SETTING("DPadOnPause"), 0) == 0) {
+        CVarSetInteger(CVAR_SETTING("DPadOnPause"), 1);
+    }
+    if (input->cur.button & BTN_CUP) {
+        input->cur.button |= BTN_DRIGHT;
+    }
+    if (input->press.button & BTN_CUP) {
+        input->press.button |= BTN_DRIGHT;
+    }
+    input->cur.button &= ~BTN_CUP;
+    input->press.button &= ~BTN_CUP;
     if (lbPress) {
         input->cur.button |= BTN_Z;
         input->press.button |= BTN_Z;
@@ -1019,6 +1079,12 @@ static void RegisterQuickItemWheel() {
                 if (cancel) {
                     input->cur.button |= BTN_A;
                     input->press.button |= BTN_A;
+                    // A caballo la A del juego es el acelerón y no siempre llega a la salida del apuntado: se sale
+                    // igual que lo hace el juego (mismos dos cambios que su rama de cancelar con A).
+                    if (player->stateFlags1 & PLAYER_STATE1_ON_HORSE) {
+                        player->unk_6AD = 0;
+                        player->stateFlags1 &= ~PLAYER_STATE1_FIRST_PERSON;
+                    }
                 }
             } else {
                 // Guardar el arma: el remake lo hace con la B (la A de Xbox), también caminando.
@@ -1034,6 +1100,23 @@ static void RegisterQuickItemWheel() {
         input->press.button &= ~sIgnoredItemButtons;
         input->cur.button &= ~BTN_DRIGHT;
         input->press.button &= ~BTN_DRIGHT;
+        // A caballo el juego pone el arco (u otro objeto) en el botón B de forma temporal. Como en el remake, el gatillo
+        // de objeto (RT) lo usa: se traduce a B mientras ese objeto temporal esté en el botón B.
+        if (!sWheelOpen && play->pauseCtx.state == 0) {
+            Player* rider = GET_PLAYER(play);
+            const uint8_t bItem = gSaveContext.equips.buttonItems[0];
+            if (rider != nullptr && (rider->stateFlags1 & PLAYER_STATE1_ON_HORSE) &&
+                (bItem == ITEM_BOW || bItem == ITEM_SLINGSHOT || bItem == ITEM_BOMBCHU)) {
+                if (input->cur.button & BTN_CDOWN) {
+                    input->cur.button |= BTN_B;
+                }
+                if (input->press.button & BTN_CDOWN) {
+                    input->press.button |= BTN_B;
+                }
+                input->cur.button &= ~BTN_CDOWN;
+                input->press.button &= ~BTN_CDOWN;
+            }
+        }
         UpdatePauseTabButtons(play, input);
         UpdateMapAndCameraButtons(play, input);
         // Cruceta del remake: se asigna sola y la cruz abajo alterna las botas de hierro.

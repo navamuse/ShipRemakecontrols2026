@@ -93,6 +93,8 @@ void ApplyRemakeControlPreset() {
     // Apuntar con el stick derecho, moverse mientras se apunta, ejes sin invertir y cámara al 130 %.
     CVarSetInteger(CVAR_SETTING("Controls.RightStickAim"), 1);
     CVarSetInteger(CVAR_SETTING("MoveInFirstPerson"), 1);
+    // Al tocar la ocarina, el stick derecho da las notas (arriba, izquierda, derecha, abajo).
+    CVarSetInteger(CVAR_SETTING("CustomOcarina.RightStick"), 1);
     CVarSetInteger(CVAR_SETTING("Controls.InvertAimingXAxis"), 0);
     CVarSetInteger(CVAR_SETTING("Controls.InvertAimingYAxis"), 0);
     CVarSetInteger(CVAR_SETTING("Controls.InvertShieldAimingXAxis"), 0);
