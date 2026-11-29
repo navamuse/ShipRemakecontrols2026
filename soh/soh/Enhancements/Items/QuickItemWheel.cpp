@@ -463,8 +463,8 @@ static void DrawImpulsePrompt(PlayState* play) {
     ImFont* font = ImGui::GetFont();
     const float minSide = std::min(vp->Size.x, vp->Size.y);
     const int a = static_cast<int>(alpha * 255.0f);
-    const float r = minSide * 0.030f;
-    const float d = r * 1.40f;
+    const float r = minSide * 0.026f; // botones un poco más chicos
+    const float d = minSide * 0.046f; // separación del rombo (igual o mayor que antes, para que no se toquen)
     const ImVec2 mid(vp->Pos.x + vp->Size.x * 0.575f, vp->Pos.y + vp->Size.y * 0.80f);
     const ImVec2 pos(mid.x, mid.y - d);
 
@@ -522,8 +522,8 @@ static void DrawActionPrompt(PlayState* play) {
     const float minSide = std::min(vp->Size.x, vp->Size.y);
     const int a = static_cast<int>(alpha * 255.0f);
 
-    const float r = minSide * 0.030f;                   // radio de la A
-    const float d = r * 1.40f;                          // distancia de X / Y / B al centro del rombo
+    const float r = minSide * 0.026f;                   // radio de la A (un poco más chico que antes)
+    const float d = minSide * 0.046f;                   // distancia de X / Y / B al centro del rombo
     const ImVec2 mid(vp->Pos.x + vp->Size.x * 0.575f, vp->Pos.y + vp->Size.y * 0.80f);
     // Guardar el arma y salir del apuntado van en la B (la A de Xbox); el resto de acciones, en la A.
     const bool isB = action == DO_ACTION_PUTAWAY || action == DO_ACTION_RETURN;
@@ -1256,7 +1256,8 @@ static void RegisterQuickItemWheel() {
             const bool normalPlay = !sWheelOpen && play->pauseCtx.state == 0 && play->msgCtx.msgMode == 0 &&
                                     attacker != nullptr &&
                                     !(attacker->stateFlags1 & (PLAYER_STATE1_FIRST_PERSON | PLAYER_STATE1_ON_HORSE));
-            const bool zHeld = (input->cur.button & BTN_Z) != 0;
+            // Con el escudo (LT) o el objetivo fijado (R3) apretados, atacar o usar un objeto suelta el escudo un momento.
+            const bool zHeld = (input->cur.button & (BTN_Z | BTN_R)) != 0;
             const u16 actionButtons = BTN_B | BTN_CLEFT | BTN_CRIGHT | BTN_CDOWN | BTN_DUP | BTN_DLEFT | BTN_DDOWN;
             if (normalPlay && zHeld) {
                 if (input->press.button & actionButtons) {

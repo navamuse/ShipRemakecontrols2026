@@ -79,8 +79,13 @@ void ApplyRemakeControlPreset() {
     addButton(BTN_CUP, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
     // B del remake (A de Xbox): sin función propia; el selector la usa para cancelar el apuntado.
     addButton(BTN_DRIGHT, SDL_CONTROLLER_BUTTON_A);
-    addTrigger(BTN_Z, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+    // Modo de LT: 0 = LT hace Z+R (remake), 1 = LT solo escudo (R) y fijar objetivo (Z) en R3.
     addTrigger(BTN_R, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+    if (CVarGetInteger(CVAR_ENHANCEMENT("RemakeTargetMode"), 1) == 0) {
+        addTrigger(BTN_Z, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+    } else {
+        addButton(BTN_Z, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+    }
     addTrigger(BTN_CDOWN, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
 
     // Los sticks y la vibración vuelven a sus asignaciones de fábrica.
@@ -129,6 +134,55 @@ void ApplyRemakeControlPreset() {
     CVarSave();
 
     // Estos ajustes registran sus enlaces al iniciar; se vuelven a registrar para que funcionen sin reiniciar.
+    ShipInit::Init(CVAR_SETTING("MoveInFirstPerson"));
+    ShipInit::Init(CVAR_ENHANCEMENT("QuickItemWheel"));
+}
+
+// Deshace el esquema del remake: botones del mando de fábrica y ajustes de controles/HUD de vuelta a su valor original.
+void RevertRemakeControlPreset() {
+    auto deck = Ship::Context::GetRawInstance()->GetControlDeck();
+    auto controller = deck->GetControllerByPort(0);
+    if (controller != nullptr) {
+        // Solo el mando; el teclado queda como estaba.
+        controller->ClearAllMappingsForDeviceType(Ship::PhysicalDeviceType::SDLGamepad);
+        controller->AddDefaultMappings(Ship::PhysicalDeviceType::SDLGamepad);
+    }
+
+    static const char* const cvars[] = {
+        CVAR_SETTING("FreeLook.Enabled"),
+        CVAR_SETTING("Controls.RightStickAim"),
+        CVAR_SETTING("MoveInFirstPerson"),
+        CVAR_SETTING("CustomOcarina.RightStick"),
+        CVAR_SETTING("Controls.InvertAimingXAxis"),
+        CVAR_SETTING("Controls.InvertAimingYAxis"),
+        CVAR_SETTING("Controls.InvertShieldAimingXAxis"),
+        CVAR_SETTING("Controls.InvertShieldAimingYAxis"),
+        CVAR_SETTING("Controls.InvertZAimingYAxis"),
+        CVAR_SETTING("FreeLook.InvertXAxis"),
+        CVAR_SETTING("FreeLook.InvertYAxis"),
+        CVAR_SETTING("FreeLook.CameraSensitivity.X"),
+        CVAR_SETTING("FreeLook.CameraSensitivity.Y"),
+        CVAR_ENHANCEMENT("QuickItemWheel"),
+        CVAR_ENHANCEMENT("RollSprint"),
+        CVAR_ENHANCEMENT("RemakeImpulse"),
+        CVAR_ENHANCEMENT("RemakeHud"),
+        CVAR_ENHANCEMENT("RemakeMinimapAlwaysOn"),
+        CVAR_ENHANCEMENT("QuickItemWheelSpanish"),
+        CVAR_ENHANCEMENT("DpadEquips"),
+        CVAR_COSMETIC("HUD.Dpad.PosType"),
+        CVAR_COSMETIC("HUD.CLeftButton.PosType"),
+        CVAR_COSMETIC("HUD.CDownButton.PosType"),
+        CVAR_COSMETIC("HUD.CRightButton.PosType"),
+        CVAR_COSMETIC("HUD.CUpButton.PosType"),
+        CVAR_COSMETIC("HUD.AButton.PosType"),
+        CVAR_COSMETIC("HUD.BButton.PosType"),
+        CVAR_COSMETIC("HUD.StartButton.PosType"),
+    };
+    for (const char* name : cvars) {
+        CVarClear(name);
+    }
+    CVarSave();
+
     ShipInit::Init(CVAR_SETTING("MoveInFirstPerson"));
     ShipInit::Init(CVAR_ENHANCEMENT("QuickItemWheel"));
 }

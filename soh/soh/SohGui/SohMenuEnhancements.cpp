@@ -925,6 +925,24 @@ void SohMenu::AddMenuEnhancements() {
                     "quick item select, ZL targets, right stick moves the camera and D-pad right talks to Navi. "
                     "Keyboard bindings are not changed. X (jump) is reserved and does nothing yet."))
         .Callback([](WidgetInfo& info) { ApplyRemakeControlPreset(); });
+    static const std::map<int32_t, const char*> remakeTargetModes = {
+        { 0, "LT: Z + R (remake default)" },
+        { 1, "LT: shield only (R) | R3: target (Z)" },
+    };
+    AddWidget(path, "##RemakeTargetMode", WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("RemakeTargetMode"))
+        .SameLine(true)
+        .Options(ComboboxOptions()
+                     .ComboMap(remakeTargetModes)
+                     .DefaultIndex(1)
+                     .Tooltip("How the left trigger behaves. Changing it re-applies the remake gamepad bindings."))
+        .Callback([](WidgetInfo& info) { ApplyRemakeControlPreset(); });
+    AddWidget(path, "Revert to Default Controls", WIDGET_BUTTON)
+        .Options(ButtonOptions().Size(Sizes::Inline).Tooltip(
+            "Undoes the remake layout: restores the default gamepad bindings and turns off the remake camera, HUD and "
+            "quick item select settings. Keyboard bindings are not changed."))
+        .SameLine(true)
+        .Callback([](WidgetInfo& info) { RevertRemakeControlPreset(); });
     AddWidget(path, "Sprint After Roll (Remake Style)", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("RollSprint"))
         .Options(CheckboxOptions().Tooltip(
@@ -932,8 +950,8 @@ void SohMenu::AddMenuEnhancements() {
     AddWidget(path, "Swim and Climb Sprint (Remake Style)", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("RemakeImpulse"))
         .Options(CheckboxOptions().Tooltip(
-            "Press Y on an Xbox controller (X on Nintendo) while swimming, or while climbing ladders and vines, for a "
-            "short burst of speed."));
+            "Hold Y on an Xbox controller (X on Nintendo) while swimming, or while climbing ladders and vines, to "
+            "move 30% faster."));
     AddWidget(path, "Assignable Shields, Tunics and Boots", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("AssignableTunicsAndBoots"))
         .Options(CheckboxOptions().Tooltip("Allows equipping Shields, Tunics and Boots to C-Buttons/D-pad."));
