@@ -604,7 +604,7 @@ static void DrawDpadCluster(PlayState* play) {
     // Piedra de Agonía: hexágono tenue una vez que la tienes; se ilumina cuando hay un secreto cerca, justo cuando el
     // juego haría vibrar el mando. Solo lee la distancia que el juego ya calcula.
     if (CHECK_QUEST_ITEM(QUEST_STONE_OF_AGONY)) {
-        const ImTextureID tex = AgonyIconTexture();
+        ImTextureID tex = AgonyIconTexture();
         if (tex != nullptr) {
             // Como en el remake: más pequeño y separado de la cruceta, en una posición fija más abajo.
             const float r = u * 0.036f;
