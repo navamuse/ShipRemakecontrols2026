@@ -218,6 +218,64 @@ void PlayChime(uint16_t sfx) {
                          &gSfxDefaultReverb);
 }
 
+// Accesorio de la cruz arriba, como el hueco de accesorio del remake: la Lupa de la Verdad si la tienes y, si no, la
+// máscara que tengas elegida en el menú de objetos.
+struct DpadAccessory {
+    uint8_t item = ITEM_NONE;
+    uint8_t slot = SLOT_LENS;
+};
+
+DpadAccessory GetDpadAccessory() {
+    DpadAccessory acc;
+    if (gSaveContext.inventory.items[SLOT_LENS] == ITEM_LENS) {
+        acc.item = ITEM_LENS;
+        acc.slot = SLOT_LENS;
+        return acc;
+    }
+    const uint8_t trade = gSaveContext.inventory.items[SLOT_TRADE_CHILD];
+    if (trade >= ITEM_MASK_KEATON && trade <= ITEM_MASK_TRUTH && SlotMeetsAge(SLOT_TRADE_CHILD)) {
+        acc.item = trade;
+        acc.slot = SLOT_TRADE_CHILD;
+    }
+    return acc;
+}
+
+// Asigna sola la cruceta del remake usando la asignación nativa de "Equip Items on Dpad": arriba el accesorio,
+// izquierda la ocarina. Abajo (botas) y derecha (Navi) no llevan objeto: las botas se cambian con un toque aparte.
+void AutoAssignDpad() {
+    const DpadAccessory acc = GetDpadAccessory();
+    gSaveContext.equips.buttonItems[4] = acc.item;
+    gSaveContext.equips.cButtonSlots[3] = acc.slot;
+
+    const uint8_t ocarina = gSaveContext.inventory.items[SLOT_OCARINA];
+    const bool hasOcarina = ocarina == ITEM_OCARINA_FAIRY || ocarina == ITEM_OCARINA_TIME;
+    gSaveContext.equips.buttonItems[6] = hasOcarina ? ocarina : static_cast<uint8_t>(ITEM_NONE);
+    gSaveContext.equips.cButtonSlots[5] = SLOT_OCARINA;
+
+    gSaveContext.equips.buttonItems[5] = ITEM_NONE;
+    gSaveContext.equips.buttonItems[7] = ITEM_NONE;
+}
+
+// Cruz abajo: un toque pone las botas de hierro y otro las quita (vuelven las Kokiri). Solo para Link adulto.
+void ToggleIronBoots(PlayState* play) {
+    if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 || play->msgCtx.msgMode != 0 ||
+        play->transitionTrigger != TRANS_TRIGGER_OFF || play->csCtx.state != CS_STATE_IDLE || LINK_IS_CHILD ||
+        !CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_IRON - 1)) {
+        return;
+    }
+    Player* player = GET_PLAYER(play);
+    if (player->stateFlags1 & (PLAYER_STATE1_INPUT_DISABLED | PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_IN_CUTSCENE |
+                               PLAYER_STATE1_TALKING | PLAYER_STATE1_DEAD) ||
+        player->stateFlags2 & PLAYER_STATE2_OCARINA_PLAYING) {
+        return;
+    }
+    const int next = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) == EQUIP_VALUE_BOOTS_IRON ? EQUIP_VALUE_BOOTS_KOKIRI
+                                                                                 : EQUIP_VALUE_BOOTS_IRON;
+    Inventory_ChangeEquipment(EQUIP_TYPE_BOOTS, next);
+    Player_SetEquipmentData(play, player);
+    func_808328EC(player, next == EQUIP_VALUE_BOOTS_IRON ? NA_SE_PL_WALK_HEAVYBOOTS : NA_SE_PL_CHANGE_ARMS);
+}
+
 } // namespace
 
 namespace QuickItemWheel {
@@ -305,6 +363,96 @@ static void DrawActionPrompt(PlayState* play) {
                      IM_COL32(255, 255, 255, a), label);
 }
 
+// Grupo de la cruceta arriba a la izquierda, como el HUD del remake: hexágono del accesorio (cruz arriba), fila
+// ocarina / cruz / Navi y hexágono de las botas (cruz abajo).
+static void DrawHexSlot(ImDrawList* dl, ImVec2 c, float r, bool lit, int a) {
+    ImVec2 pts[6];
+    for (int i = 0; i < 6; i++) {
+        const float ang = (60.0f * i - 90.0f) * 3.14159265f / 180.0f;
+        pts[i] = ImVec2(c.x + r * std::cos(ang), c.y + r * std::sin(ang));
+    }
+    dl->AddConvexPolyFilled(pts, 6, IM_COL32(18, 16, 14, static_cast<int>(a * 0.88f)));
+    dl->AddPolyline(pts, 6, lit ? IM_COL32(255, 255, 255, a) : IM_COL32(120, 112, 100, a), ImDrawFlags_Closed,
+                    r * (lit ? 0.07f : 0.05f));
+}
+
+static void DrawDpadCluster(PlayState* play) {
+    if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 ||
+        CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) == 0) {
+        return;
+    }
+    const float alpha = std::clamp(static_cast<float>(play->interfaceCtx.cDownAlpha) / 255.0f, 0.0f, 1.0f);
+    if (alpha <= 0.0f) {
+        return;
+    }
+    const int a = static_cast<int>(alpha * 255.0f);
+
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const float u = std::min(vp->Size.x, vp->Size.y);
+    const ImVec2 acc(vp->Pos.x + u * 0.114f, vp->Pos.y + u * 0.265f);
+
+    // Accesorio (cruz arriba): Lupa de la Verdad o máscara.
+    {
+        const float r = u * 0.050f;
+        const uint8_t item = gSaveContext.equips.buttonItems[4];
+        const bool lit = (item == ITEM_LENS && play->actorCtx.lensActive) ||
+                         (item != ITEM_LENS && item != ITEM_NONE && GET_PLAYER(play)->currentMask != PLAYER_MASK_NONE);
+        DrawHexSlot(dl, acc, r, lit, a);
+        auto it = itemMapping.find(item);
+        if (item != ITEM_NONE && it != itemMapping.end()) {
+            const float h = r * 0.78f;
+            dl->AddImage(ItemIconTexture(it->second), ImVec2(acc.x - h, acc.y - h), ImVec2(acc.x + h, acc.y + h),
+                         ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
+        }
+    }
+
+    // Fila: ocarina (cruz izquierda), icono de cruz y Navi (cruz derecha).
+    {
+        const float y = acc.y + u * 0.080f;
+        const float h = u * 0.030f;
+        const float dx = u * 0.062f;
+        const uint8_t oc = gSaveContext.equips.buttonItems[6];
+        auto it = itemMapping.find(oc);
+        if (oc != ITEM_NONE && it != itemMapping.end()) {
+            dl->AddImage(ItemIconTexture(it->second), ImVec2(acc.x - dx - h, y - h), ImVec2(acc.x - dx + h, y + h),
+                         ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
+        }
+        // Cruz: cuatro puntos blancos.
+        const float pr = h * 0.30f;
+        const float po = h * 0.52f;
+        const ImVec2 dots[4] = { ImVec2(acc.x, y - po), ImVec2(acc.x, y + po), ImVec2(acc.x - po, y),
+                                 ImVec2(acc.x + po, y) };
+        for (const ImVec2& d : dots) {
+            dl->AddCircleFilled(ImVec2(d.x + pr * 0.15f, d.y + pr * 0.2f), pr, IM_COL32(0, 0, 0, a / 2), 16);
+            dl->AddCircleFilled(d, pr, IM_COL32(245, 245, 240, a), 16);
+        }
+        // Navi: destello con dos alas; brillante solo cuando te llama.
+        const bool naviCalls = play->interfaceCtx.naviCalling != 0;
+        const ImVec2 nc(acc.x + dx, y);
+        const ImU32 wing = naviCalls ? IM_COL32(255, 255, 255, a) : IM_COL32(150, 150, 150, a * 3 / 4);
+        dl->AddTriangleFilled(ImVec2(nc.x - h * 0.1f, nc.y + h * 0.1f), ImVec2(nc.x - h * 1.1f, nc.y - h * 0.8f),
+                              ImVec2(nc.x - h * 0.8f, nc.y + h * 0.5f), wing);
+        dl->AddTriangleFilled(ImVec2(nc.x + h * 0.1f, nc.y + h * 0.1f), ImVec2(nc.x + h * 1.1f, nc.y - h * 0.8f),
+                              ImVec2(nc.x + h * 0.8f, nc.y + h * 0.5f), wing);
+        dl->AddCircleFilled(nc, h * 0.40f, naviCalls ? IM_COL32(255, 255, 255, a) : IM_COL32(170, 170, 170, a), 16);
+    }
+
+    // Botas (cruz abajo): las que llevas puestas; iluminado con las de hierro.
+    {
+        const float r = u * 0.038f;
+        const ImVec2 c(acc.x, acc.y + u * 0.185f);
+        const int boots = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS);
+        DrawHexSlot(dl, c, r, boots == EQUIP_VALUE_BOOTS_IRON, a);
+        auto it = itemMapping.find(static_cast<uint32_t>(ITEM_BOOTS_KOKIRI + (boots - 1)));
+        if (it != itemMapping.end()) {
+            const float h = r * 0.74f;
+            dl->AddImage(ItemIconTexture(it->second), ImVec2(c.x - h, c.y - h), ImVec2(c.x + h, c.y + h),
+                         ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, LINK_IS_CHILD ? a / 2 : a));
+        }
+    }
+}
+
 // Recuadro del objeto equipado arriba a la derecha, como en el HUD del remake: el objeto con su munición,
 // una pestaña "R" encima y la etiqueta "ZR" debajo. Reemplaza a los botones C, que se ocultan.
 static void DrawHudItemSlot(PlayState* play) {
@@ -381,6 +529,7 @@ void Window::Draw() {
     if (CVAR_REMAKE_HUD_VALUE) {
         DrawHudItemSlot(play);
         DrawActionPrompt(play);
+        DrawDpadCluster(play);
     }
     if (!CVAR_QUICK_WHEEL_VALUE || !CanOpenWheel(play)) {
         sWheelOpen = false;
@@ -562,6 +711,13 @@ static void RegisterQuickItemWheel() {
         }
         input->cur.button &= ~BTN_DRIGHT;
         input->press.button &= ~BTN_DRIGHT;
+        // Cruceta del remake: se asigna sola y la cruz abajo alterna las botas de hierro.
+        if (gSaveContext.gameMode == 0 && CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
+            AutoAssignDpad();
+            if (!sWheelOpen && CHECK_BTN_ALL(input->press.button, BTN_DDOWN)) {
+                ToggleIronBoots(play);
+            }
+        }
         sRawRightX = static_cast<float>(input->cur.right_stick_x);
         if (sWheelOpen) {
             input->cur.right_stick_x = 0;

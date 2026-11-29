@@ -95,8 +95,10 @@ void ApplyRemakeControlPreset() {
     CVarSetInteger(CVAR_ENHANCEMENT("RemakeHud"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("RemakeMinimapAlwaysOn"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 1);
-    // La cruceta del HUD (con la ocarina a la izquierda) solo se dibuja con este ajuste.
+    // La cruceta se asigna sola (accesorio arriba, ocarina a la izquierda) con la asignación nativa de la cruceta; su
+    // HUD lo dibuja el mod, así que el de fábrica se oculta.
     CVarSetInteger(CVAR_ENHANCEMENT("DpadEquips"), 1);
+    CVarSetInteger(CVAR_COSMETIC("HUD.Dpad.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.CLeftButton.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.CDownButton.PosType"), HIDDEN);
     CVarSetInteger(CVAR_COSMETIC("HUD.CRightButton.PosType"), HIDDEN);
