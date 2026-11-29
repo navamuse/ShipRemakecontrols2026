@@ -676,7 +676,10 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
                 if ((pauseCtx->debugState == 0) && (pauseCtx->state == 6) && (pauseCtx->unk_1E4 == 0)) {
                     KaleidoScope_HandleItemCycles(play);
                     u16 buttonsToCheck = BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT;
+                    // Con los controles del remake la cruceta se asigna sola: no se equipa a mano.
                     if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) &&
+                        !(CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheel"), 0) &&
+                          CVarGetInteger(CVAR_ENHANCEMENT("RemakeHud"), 0)) &&
                         (!CVarGetInteger(CVAR_SETTING("DPadOnPause"), 0) ||
                          CHECK_BTN_ALL(input->cur.button, BTN_CUP))) {
                         buttonsToCheck |= BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT;

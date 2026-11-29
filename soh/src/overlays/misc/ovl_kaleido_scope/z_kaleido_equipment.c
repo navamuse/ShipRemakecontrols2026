@@ -536,7 +536,9 @@ void KaleidoScope_DrawEquipment(PlayState* play) {
         }
 
         u16 buttonsToCheck = BTN_A | BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT;
+        // Con los controles del remake la cruceta no equipa nada a mano.
         if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) &&
+            !(CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheel"), 0) && CVarGetInteger(CVAR_ENHANCEMENT("RemakeHud"), 0)) &&
             (!CVarGetInteger(CVAR_SETTING("DPadOnPause"), 0) || CHECK_BTN_ALL(input->cur.button, BTN_CUP))) {
             buttonsToCheck |= BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT;
         }
