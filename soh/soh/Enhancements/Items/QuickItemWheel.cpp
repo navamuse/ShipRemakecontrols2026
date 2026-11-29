@@ -878,6 +878,7 @@ static void RegisterQuickItemWheel() {
         const u16 itemButtonsHeld = input->cur.button & (BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT);
         sIgnoredItemButtons &= itemButtonsHeld;
         u16 newlyIgnored = 0;
+        gPlayerPutAwayRequest = 0;
         if (!sWheelOpen) {
             Player* player = GET_PLAYER(play);
             if (player != nullptr && (player->stateFlags1 & PLAYER_STATE1_FIRST_PERSON)) {
