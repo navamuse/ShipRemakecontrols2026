@@ -842,6 +842,10 @@ void KaleidoScope_DrawEquipment(PlayState* play) {
                 KaleidoScope_DrawQuadTextureRGBA32(play->state.gfxCtx, gItemIconBrokenGiantsKnifeTex, 32, 32, point);
             } else if (gBitFlags[bit] & gSaveContext.inventory.equipment) {
                 KaleidoScope_DrawQuadTextureRGBA32(play->state.gfxCtx, gItemIcons[itemId], 32, 32, point);
+                // Botas de hierro y voladoras: van en la cruceta abajo.
+                if (i == 3 && k >= 1 && !age_restricted && KaleidoScope_RemakeBadgesOn()) {
+                    KaleidoScope_DrawRemakeBadge(play, &pauseCtx->equipVtx[j + point + 1], 3);
+                }
             }
             gSPGrayscale(POLY_OPA_DISP++, false);
         }

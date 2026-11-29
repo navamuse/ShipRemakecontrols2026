@@ -498,6 +498,14 @@ static void DrawActionPrompt(PlayState* play) {
                  CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 0) ? "Mantener" : "Hold");
         label = sDiveLabel;
     }
+    // Bajo el agua el juego cambia la acción de la A por un número (1 a 8): lo que falta para llegar al fondo que
+    // permite la escama. El original lo muestra dentro del botón azul; aquí va en el círculo de la A.
+    static char sDiveCountKey[4];
+    const bool diveCount = action >= DO_ACTION_1 && action <= DO_ACTION_8;
+    if (diveCount) {
+        snprintf(sDiveCountKey, sizeof(sDiveCountKey), "%d", action - DO_ACTION_1 + 1);
+        label = CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 0) ? "Bucear" : "Dive";
+    }
     float alpha = std::clamp(static_cast<float>(play->interfaceCtx.aAlpha) / 255.0f, 0.0f, 1.0f);
     // Escaleras y paredes trepables: el juego original no muestra acción, el remake sí.
     if (label == nullptr && gPlayerNearLadder && !(GET_PLAYER(play)->stateFlags1 & PLAYER_STATE1_CLIMBING_LADDER)) {
@@ -520,7 +528,7 @@ static void DrawActionPrompt(PlayState* play) {
     // Guardar el arma y salir del apuntado van en la B (la A de Xbox); el resto de acciones, en la A.
     const bool isB = action == DO_ACTION_PUTAWAY || action == DO_ACTION_RETURN;
     const ImVec2 aPos = isB ? ImVec2(mid.x, mid.y + d) : ImVec2(mid.x + r * 1.30f, mid.y);
-    const char* key = isB ? "B" : "A";
+    const char* key = diveCount ? sDiveCountKey : (isB ? "B" : "A");
 
     // Fondo circular oscuro muy sutil detrás del rombo.
     dl->AddCircleFilled(mid, d + r * 0.55f, IM_COL32(0, 0, 0, a / 6), 32);

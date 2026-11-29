@@ -53,6 +53,8 @@ void KaleidoScope_DrawWorldMap(PlayState* play, GraphicsContext* gfxCtx);
 void KaleidoScope_UpdatePrompt(PlayState* play);
 Gfx* KaleidoScope_QuadTextureIA4(Gfx* gfx, void* texture, s16 width, s16 height, u16 point);
 Gfx* KaleidoScope_QuadTextureIA8(Gfx* gfx, void* texture, s16 width, s16 height, u16 point);
+void KaleidoScope_DrawRemakeBadge(PlayState* play, Vtx* topRight, s32 kind);
+s32 KaleidoScope_RemakeBadgesOn(void);
 void KaleidoScope_MoveCursorToSpecialPos(PlayState* play, u16 specialPos);
 void KaleidoScope_DrawQuadTextureRGBA32(GraphicsContext* gfxCtx, void* texture, u16 width, u16 height, u16 point);
 void KaleidoScope_ProcessPlayerPreRender();
