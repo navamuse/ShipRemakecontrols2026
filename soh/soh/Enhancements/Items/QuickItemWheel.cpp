@@ -871,10 +871,19 @@ static void RegisterQuickItemWheel() {
         }
         // Apuntando (honda, arco, bumerán...) el juego sale del apuntado con A, B o R. Aquí solo debe cancelar la B
         // del remake (A de Xbox, que llega como D-Derecha): se quitan A y B de Xbox y se da B al juego solo con esa.
+        // Como en el remake, al cancelar el apuntado el gatillo de objeto se ignora hasta que se suelta; si no, el juego
+        // volvería a apuntar enseguida porque sigue pulsado.
+        static u16 sIgnoredItemButtons = 0;
+        const u16 itemButtonsHeld = input->cur.button & (BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT);
+        sIgnoredItemButtons &= itemButtonsHeld;
+        u16 newlyIgnored = 0;
         if (!sWheelOpen) {
             Player* player = GET_PLAYER(play);
             if (player != nullptr && (player->stateFlags1 & PLAYER_STATE1_FIRST_PERSON)) {
                 const bool cancel = CHECK_BTN_ALL(input->press.button, BTN_DRIGHT);
+                if (cancel) {
+                    newlyIgnored = itemButtonsHeld;
+                }
                 input->cur.button &= ~(BTN_A | BTN_B);
                 input->press.button &= ~(BTN_A | BTN_B);
                 // Se cancela con la A del juego: con la B el juego daba un espadazo al salir del apuntado.
@@ -889,6 +898,9 @@ static void RegisterQuickItemWheel() {
                 input->press.button |= BTN_A;
             }
         }
+        input->cur.button &= ~sIgnoredItemButtons;
+        input->press.button &= ~sIgnoredItemButtons;
+        sIgnoredItemButtons |= newlyIgnored;
         input->cur.button &= ~BTN_DRIGHT;
         input->press.button &= ~BTN_DRIGHT;
         UpdatePauseTabButtons(play, input);
