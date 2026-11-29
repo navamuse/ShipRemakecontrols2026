@@ -213,7 +213,6 @@ const char* DisplayName(uint8_t item) {
     return SohUtils::GetItemName(item).c_str();
 }
 
-// Cruz abajo: cambia entre las botas que tienes (Kokiri, de Hierro y Voladoras), sin pasar por el menú de pausa.
 void PlayChime(uint16_t sfx) {
     Audio_PlaySfxGeneral(sfx, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale,
                          &gSfxDefaultReverb);
@@ -254,6 +253,56 @@ static void DrawShadowedText(ImDrawList* dl, ImFont* font, float size, ImVec2 po
 static void DrawCenteredText(ImDrawList* dl, ImFont* font, float size, ImVec2 center, ImU32 color, const char* text) {
     ImVec2 textSize = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
     DrawShadowedText(dl, font, size, ImVec2(center.x - textSize.x * 0.5f, center.y), color, text);
+}
+
+// Texto de la acción de la A (lo que el juego original muestra sobre el botón azul).
+static const char* ActionLabel(u16 action) {
+    static const char* const kEs[] = { "Atacar",  "Examinar", "Entrar",    "Volver",   "Abrir",   "Saltar",  "Aceptar",
+                                       "Bucear",  "Acelerar", "Lanzar",    nullptr,    "Escalar", "Soltar",  "Bajar",
+                                       "Guardar", "Hablar",   "Siguiente", "Agarrar",  "Detener", "Guardar", "Enrollar" };
+    static const char* const kEn[] = { "Attack", "Check", "Enter", "Return", "Open",    "Jump",  "Decide",
+                                       "Dive",   "Faster", "Throw", nullptr, "Climb",   "Drop",  "Down",
+                                       "Save",   "Speak", "Next",  "Grab",   "Stop",    "Put Away", "Reel" };
+    if (action >= sizeof(kEs) / sizeof(kEs[0])) {
+        return nullptr;
+    }
+    return CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 0) ? kEs[action] : kEn[action];
+}
+
+// Acción de la A, en el estilo del juego original (1998): el botón A azul con su letra blanca y el texto de la
+// acción al lado. Solo aparece cuando hay una acción (examinar, hablar, abrir...), como el menú de contexto del
+// remake; así los botones A/B/C del HUD original pueden quedar ocultos.
+static void DrawActionPrompt(PlayState* play) {
+    if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0) {
+        return;
+    }
+    const float alpha = std::clamp(static_cast<float>(play->interfaceCtx.aAlpha) / 255.0f, 0.0f, 1.0f);
+    const char* label = ActionLabel(play->interfaceCtx.unk_1F0);
+    if (alpha <= 0.0f || label == nullptr) {
+        return;
+    }
+
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImFont* font = ImGui::GetFont();
+    const float minSide = std::min(vp->Size.x, vp->Size.y);
+    const int a = static_cast<int>(alpha * 255.0f);
+
+    const float radius = minSide * 0.038f;
+    const ImVec2 center(vp->Pos.x + vp->Size.x * 0.62f, vp->Pos.y + vp->Size.y * 0.80f);
+    dl->AddCircleFilled(ImVec2(center.x + radius * 0.10f, center.y + radius * 0.12f), radius, IM_COL32(0, 0, 0, a / 2),
+                        32);
+    dl->AddCircleFilled(center, radius, IM_COL32(90, 90, 255, a), 32);
+    dl->AddCircle(center, radius, IM_COL32(255, 255, 255, a), 32, radius * 0.12f);
+    const float letter = radius * 1.35f;
+    const ImVec2 ls = font->CalcTextSizeA(letter, FLT_MAX, 0.0f, "A");
+    DrawShadowedText(dl, font, letter, ImVec2(center.x - ls.x * 0.5f, center.y - ls.y * 0.5f),
+                     IM_COL32(255, 255, 255, a), "A");
+
+    const float fs = radius * 1.15f;
+    const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, label);
+    DrawShadowedText(dl, font, fs, ImVec2(center.x + radius * 1.35f, center.y - ts.y * 0.5f),
+                     IM_COL32(255, 255, 255, a), label);
 }
 
 // Recuadro del objeto equipado arriba a la derecha, como en el HUD del remake: el objeto con su munición,
@@ -331,6 +380,7 @@ void Window::Draw() {
     PlayState* play = gPlayState;
     if (CVAR_REMAKE_HUD_VALUE) {
         DrawHudItemSlot(play);
+        DrawActionPrompt(play);
     }
     if (!CVAR_QUICK_WHEEL_VALUE || !CanOpenWheel(play)) {
         sWheelOpen = false;
