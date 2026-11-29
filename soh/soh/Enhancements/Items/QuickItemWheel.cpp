@@ -66,6 +66,25 @@ ImTextureID ItemIconTexture(const ItemMapEntry& entry) {
     return gui->GetTextureByName(entry.name);
 }
 
+// Icono de la Piedra de Agonía (objeto de misión, no está en la tabla de objetos): se carga igual que los demás.
+ImTextureID AgonyIconTexture() {
+    auto gui = std::dynamic_pointer_cast<Fast::Fast3dGui>(Ship::Context::GetRawInstance()->GetWindow()->GetGui());
+    static bool sTried = false;
+    const char* hdName = "QIW_StoneOfAgony";
+    if (!sTried) {
+        sTried = true;
+        auto res = Ship::Context::GetRawInstance()->GetResourceManager()->LoadResource(
+            "__OTR__textures/icon_item_24_static/gQuestIconStoneOfAgonyTex", false);
+        if (res != nullptr) {
+            auto tex = std::static_pointer_cast<Fast::Texture>(res);
+            if (tex->ImageData != nullptr) {
+                gui->LoadGuiTexture(hdName, *tex, "", ImVec4(1, 1, 1, 1));
+            }
+        }
+    }
+    return gui->HasTextureByName(hdName) ? gui->GetTextureByName(hdName) : ImTextureID(0);
+}
+
 constexpr int kAgeReqNone = 9;
 constexpr int kSlotCount = 24;
 constexpr float kStickThreshold = 30.0f;
@@ -131,6 +150,21 @@ void CountSelectable(uint8_t equippedSlot, int* count, int* index) {
             *index = *count;
         }
         (*count)++;
+    }
+}
+
+// Objeto que queda en el botón al equipar este: las flechas mágicas se guardan como "arco con flecha" y comparten la
+// ranura del arco, así que la ranura sola no basta para saber si algo ya está equipado.
+uint8_t ButtonItemFor(uint8_t item) {
+    switch (item) {
+        case ITEM_ARROW_FIRE:
+            return ITEM_BOW_ARROW_FIRE;
+        case ITEM_ARROW_ICE:
+            return ITEM_BOW_ARROW_ICE;
+        case ITEM_ARROW_LIGHT:
+            return ITEM_BOW_ARROW_LIGHT;
+        default:
+            return item;
     }
 }
 
@@ -251,17 +285,30 @@ struct DpadAccessory {
 
 DpadAccessory GetDpadAccessory() {
     DpadAccessory acc;
-    if (gSaveContext.inventory.items[SLOT_LENS] == ITEM_LENS) {
-        acc.item = ITEM_LENS;
-        acc.slot = SLOT_LENS;
-        return acc;
-    }
     const uint8_t trade = gSaveContext.inventory.items[SLOT_TRADE_CHILD];
-    if (trade >= ITEM_MASK_KEATON && trade <= ITEM_MASK_TRUTH && SlotMeetsAge(SLOT_TRADE_CHILD)) {
+    const bool hasMask = trade >= ITEM_MASK_KEATON && trade <= ITEM_MASK_TRUTH && SlotMeetsAge(SLOT_TRADE_CHILD);
+    const bool hasLens = gSaveContext.inventory.items[SLOT_LENS] == ITEM_LENS;
+    // Se elige en el menú de objetos con la A sobre la Lupa o sobre la máscara; sin elección, la Lupa.
+    const bool wantsMask = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAccessory"), 0) != 0;
+    if (hasMask && (wantsMask || !hasLens)) {
         acc.item = trade;
         acc.slot = SLOT_TRADE_CHILD;
+    } else if (hasLens) {
+        acc.item = ITEM_LENS;
+        acc.slot = SLOT_LENS;
     }
     return acc;
+}
+
+// Botas de la cruz abajo: las de hierro o las voladoras. Son las últimas que te pusiste en el menú de equipo.
+int GetDpadBoots() {
+    const bool iron = CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_IRON - 1);
+    const bool hover = CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_HOVER - 1);
+    const bool wantsHover = CVarGetInteger(CVAR_ENHANCEMENT("RemakeBoots"), 0) != 0;
+    if (hover && (wantsHover || !iron)) {
+        return EQUIP_VALUE_BOOTS_HOVER;
+    }
+    return iron ? EQUIP_VALUE_BOOTS_IRON : 0;
 }
 
 // Asigna sola la cruceta del remake usando la asignación nativa de "Equip Items on Dpad": arriba el accesorio,
@@ -281,10 +328,10 @@ void AutoAssignDpad() {
 }
 
 // Cruz abajo: un toque pone las botas de hierro y otro las quita (vuelven las Kokiri). Solo para Link adulto.
-void ToggleIronBoots(PlayState* play) {
+void ToggleDpadBoots(PlayState* play) {
     if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0 || play->msgCtx.msgMode != 0 ||
         play->transitionTrigger != TRANS_TRIGGER_OFF || play->csCtx.state != CS_STATE_IDLE || LINK_IS_CHILD ||
-        !CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_IRON - 1)) {
+        GetDpadBoots() == 0) {
         return;
     }
     Player* player = GET_PLAYER(play);
@@ -293,8 +340,8 @@ void ToggleIronBoots(PlayState* play) {
         player->stateFlags2 & PLAYER_STATE2_OCARINA_PLAYING) {
         return;
     }
-    const int next = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) == EQUIP_VALUE_BOOTS_IRON ? EQUIP_VALUE_BOOTS_KOKIRI
-                                                                                 : EQUIP_VALUE_BOOTS_IRON;
+    const int chosen = GetDpadBoots();
+    const int next = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) == chosen ? EQUIP_VALUE_BOOTS_KOKIRI : chosen;
     Inventory_ChangeEquipment(EQUIP_TYPE_BOOTS, next);
     Player_SetEquipmentData(play, player);
     func_808328EC(player, next == EQUIP_VALUE_BOOTS_IRON ? NA_SE_PL_WALK_HEAVYBOOTS : NA_SE_PL_CHANGE_ARMS);
@@ -538,18 +585,37 @@ static void DrawDpadCluster(PlayState* play) {
         dl->AddCircleFilled(nc, h * 0.30f, body, 16);
     }
 
-    // Botas de hierro (cruz abajo): interruptor para ponérselas y quitárselas. Solo las usa el adulto y el hexágono
-    // aparece una vez que las tienes; se ilumina mientras las llevas puestas.
-    if (!LINK_IS_CHILD && CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_IRON - 1)) {
-        auto it = itemMapping.find(ITEM_BOOTS_IRON);
+    // Botas (cruz abajo): interruptor para ponérselas y quitárselas. Solo las usa el adulto y el hexágono aparece una
+    // vez que tienes unas; se ilumina mientras las llevas puestas.
+    const int dpadBoots = GetDpadBoots();
+    if (!LINK_IS_CHILD && dpadBoots != 0) {
+        auto it = itemMapping.find(dpadBoots == EQUIP_VALUE_BOOTS_HOVER ? ITEM_BOOTS_HOVER : ITEM_BOOTS_IRON);
         if (it != itemMapping.end()) {
             const float r = u * 0.050f;
             const ImVec2 bc(acc.x, acc.y + u * 0.080f + u * 0.082f);
-            const bool lit = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) == EQUIP_VALUE_BOOTS_IRON;
+            const bool lit = CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) == dpadBoots;
             DrawHexSlot(dl, bc, r, lit, a);
             const float h = r * 0.78f;
             dl->AddImage(ItemIconTexture(it->second), ImVec2(bc.x - h, bc.y - h), ImVec2(bc.x + h, bc.y + h),
                          ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, a));
+        }
+    }
+    // Piedra de Agonía: hexágono tenue una vez que la tienes; se ilumina cuando hay un secreto cerca, justo cuando el
+    // juego haría vibrar el mando. Solo lee la distancia que el juego ya calcula.
+    if (CHECK_QUEST_ITEM(QUEST_STONE_OF_AGONY)) {
+        const ImTextureID tex = AgonyIconTexture();
+        if (tex != ImTextureID(0)) {
+            // Como en el remake: más pequeño y separado de la cruceta, en una posición fija más abajo.
+            const float r = u * 0.036f;
+            const ImVec2 sc(acc.x, acc.y + u * 0.080f + u * 0.082f + u * 0.135f);
+            const float dist = GET_PLAYER(play)->closestSecretDistSq;
+            const bool near = dist <= 80000.0f;
+            const float strength = near ? std::clamp(1.0f - dist / 80000.0f, 0.0f, 1.0f) : 0.0f;
+            DrawHexSlot(dl, sc, r, near, a);
+            const float h = r * 0.78f;
+            const int ia = static_cast<int>(a * (0.40f + 0.60f * strength));
+            dl->AddImage(tex, ImVec2(sc.x - h, sc.y - h), ImVec2(sc.x + h, sc.y + h), ImVec2(0, 0), ImVec2(1, 1),
+                         IM_COL32(255, 255, 255, ia));
         }
     }
 }
@@ -572,8 +638,14 @@ static void DrawHudItemSlot(PlayState* play) {
         return;
     }
     uint8_t iconItem = item;
-    if (iconItem >= ITEM_BOW_ARROW_FIRE && iconItem <= ITEM_BOW_ARROW_LIGHT) {
-        iconItem = static_cast<uint8_t>(ITEM_ARROW_FIRE + (iconItem - ITEM_BOW_ARROW_FIRE));
+    // Las flechas mágicas del inventario no están seguidas en la tabla de objetos (fuego 0x04, hielo 0x0C, luz 0x12),
+    // así que no se puede sumar un desplazamiento: se traduce una por una.
+    if (iconItem == ITEM_BOW_ARROW_FIRE) {
+        iconItem = ITEM_ARROW_FIRE;
+    } else if (iconItem == ITEM_BOW_ARROW_ICE) {
+        iconItem = ITEM_ARROW_ICE;
+    } else if (iconItem == ITEM_BOW_ARROW_LIGHT) {
+        iconItem = ITEM_ARROW_LIGHT;
     }
     auto it = itemMapping.find(iconItem);
     if (it == itemMapping.end()) {
@@ -688,7 +760,8 @@ void Window::Draw() {
         sRepeatTimer = 0.0f;
         const uint8_t equippedSlot = gSaveContext.equips.cButtonSlots[itemTarget];
         for (size_t i = 0; i < sEntries.size(); i++) {
-            if (sEntries[i].slot == equippedSlot) {
+            if (sEntries[i].slot == equippedSlot &&
+                ButtonItemFor(sEntries[i].item) == gSaveContext.equips.buttonItems[itemTarget + 1]) {
                 sSelected = static_cast<int>(i);
             }
         }
@@ -718,7 +791,8 @@ void Window::Draw() {
     if (!lHeld) {
         if (sSelected >= 0 && sSelected < count) {
             const WheelEntry& entry = sEntries[sSelected];
-            if (entry.slot != gSaveContext.equips.cButtonSlots[target]) {
+            if (entry.slot != gSaveContext.equips.cButtonSlots[target] ||
+                ButtonItemFor(entry.item) != gSaveContext.equips.buttonItems[target + 1]) {
                 EquipToButton(play, entry.item, entry.slot, target);
                 PlayChime(NA_SE_SY_DECIDE);
             }
@@ -921,7 +995,7 @@ static void RegisterQuickItemWheel() {
         if (gSaveContext.gameMode == 0 && CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
             AutoAssignDpad();
             if (!sWheelOpen && CHECK_BTN_ALL(input->press.button, BTN_DDOWN)) {
-                ToggleIronBoots(play);
+                ToggleDpadBoots(play);
             }
         }
         sRawRightX = static_cast<float>(input->cur.right_stick_x);

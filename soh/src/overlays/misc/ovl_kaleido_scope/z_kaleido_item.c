@@ -694,6 +694,15 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
                     if (remakeEquip) {
                         buttonsToCheck |= BTN_A;
                     }
+                    // Accesorio de la cruz arriba: la A sobre la Lupa o sobre la máscara la elige.
+                    if (CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheel"), 0) &&
+                        CVarGetInteger(CVAR_ENHANCEMENT("RemakeHud"), 0) && CHECK_BTN_ALL(input->press.button, BTN_A) &&
+                        CHECK_AGE_REQ_SLOT(cursorSlot) &&
+                        (cursorItem == ITEM_LENS || (cursorItem >= ITEM_MASK_KEATON && cursorItem <= ITEM_MASK_TRUTH))) {
+                        CVarSetInteger(CVAR_ENHANCEMENT("RemakeAccessory"), cursorItem != ITEM_LENS);
+                        Audio_PlaySfxGeneral(NA_SE_SY_DECIDE, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                             &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+                    }
                     if (CHECK_BTN_ANY(input->press.button, buttonsToCheck)) {
                         if (CHECK_AGE_REQ_SLOT(cursorSlot) && (cursorItem != ITEM_SOLD_OUT) &&
                             (cursorItem != ITEM_NONE)) {

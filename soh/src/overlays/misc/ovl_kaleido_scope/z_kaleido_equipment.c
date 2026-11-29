@@ -616,6 +616,13 @@ void KaleidoScope_DrawEquipment(PlayState* play) {
 
                     if (CHECK_OWNED_EQUIP(pauseCtx->cursorY[PAUSE_EQUIP], pauseCtx->cursorX[PAUSE_EQUIP] - 1)) {
                         Inventory_ChangeEquipment(pauseCtx->cursorY[PAUSE_EQUIP], pauseCtx->cursorX[PAUSE_EQUIP]);
+                        // Las botas de la cruz abajo (remake) son las últimas de hierro o voladoras que te pusiste.
+                        if (pauseCtx->cursorY[PAUSE_EQUIP] == EQUIP_TYPE_BOOTS &&
+                            (pauseCtx->cursorX[PAUSE_EQUIP] == EQUIP_VALUE_BOOTS_IRON ||
+                             pauseCtx->cursorX[PAUSE_EQUIP] == EQUIP_VALUE_BOOTS_HOVER)) {
+                            CVarSetInteger(CVAR_ENHANCEMENT("RemakeBoots"),
+                                           pauseCtx->cursorX[PAUSE_EQUIP] == EQUIP_VALUE_BOOTS_HOVER);
+                        }
                     } else {
                         goto EQUIP_FAIL;
                     }
