@@ -882,6 +882,11 @@ static void RegisterQuickItemWheel() {
                     input->cur.button |= BTN_A;
                     input->press.button |= BTN_A;
                 }
+            } else if (CHECK_BTN_ALL(input->press.button, BTN_DRIGHT) &&
+                       play->interfaceCtx.unk_1F0 == DO_ACTION_PUTAWAY) {
+                // Guardar el arma: el remake lo hace con la B (la A de Xbox); el juego lo espera en su A.
+                input->cur.button |= BTN_A;
+                input->press.button |= BTN_A;
             }
         }
         input->cur.button &= ~BTN_DRIGHT;
