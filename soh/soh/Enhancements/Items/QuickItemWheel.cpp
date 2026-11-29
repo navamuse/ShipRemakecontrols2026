@@ -112,6 +112,23 @@ void BuildEntries() {
     }
 }
 
+// Cuántos objetos hay en el selector y en qué posición está el equipado (para los cuadraditos del HUD).
+void CountSelectable(uint8_t equippedSlot, int* count, int* index) {
+    *count = 0;
+    *index = 0;
+    for (int slot = 0; slot < kSlotCount; slot++) {
+        const uint8_t item = gSaveContext.inventory.items[slot];
+        if (item == ITEM_NONE || item == ITEM_SOLD_OUT || !SlotMeetsAge(slot) || IsAccessory(item) ||
+            itemMapping.find(item) == itemMapping.end()) {
+            continue;
+        }
+        if (slot == equippedSlot) {
+            *index = *count;
+        }
+        (*count)++;
+    }
+}
+
 // Misma lógica que el menú de pausa (KaleidoScope_UpdateItemEquip) para equipar a un botón C.
 void EquipToButton(PlayState* play, uint8_t item, uint8_t slot, int targetC) {
     if (item == ITEM_ARROW_FIRE || item == ITEM_ARROW_ICE || item == ITEM_ARROW_LIGHT) {
@@ -349,9 +366,9 @@ static const char* ActionLabel(u16 action) {
     return CVarGetInteger(CVAR_ENHANCEMENT("QuickItemWheelSpanish"), 0) ? kEs[action] : kEn[action];
 }
 
-// Acción de la A, en el estilo del juego original (1998): el botón A azul con su letra blanca y el texto de la
-// acción al lado. Solo aparece cuando hay una acción (examinar, hablar, abrir...), como el menú de contexto del
-// remake; así los botones A/B/C del HUD original pueden quedar ocultos.
+// Acción de la A en el estilo del remake: la A es un círculo crema con aro negro, a su derecha la acción sobre una
+// franja oscura translúcida, y X / Y / B quedan como letras grises tenues alrededor. Solo aparece cuando hay una
+// acción (examinar, hablar, abrir...) y sigue la transparencia del HUD.
 static void DrawActionPrompt(PlayState* play) {
     if (play == nullptr || gSaveContext.gameMode != 0 || play->pauseCtx.state != 0) {
         return;
@@ -368,25 +385,39 @@ static void DrawActionPrompt(PlayState* play) {
     const float minSide = std::min(vp->Size.x, vp->Size.y);
     const int a = static_cast<int>(alpha * 255.0f);
 
-    const float radius = minSide * 0.038f;
-    const ImVec2 center(vp->Pos.x + vp->Size.x * 0.62f, vp->Pos.y + vp->Size.y * 0.80f);
-    dl->AddCircleFilled(ImVec2(center.x + radius * 0.10f, center.y + radius * 0.12f), radius, IM_COL32(0, 0, 0, a / 2),
-                        32);
-    dl->AddCircleFilled(center, radius, IM_COL32(90, 90, 255, a), 32);
-    dl->AddCircle(center, radius, IM_COL32(255, 255, 255, a), 32, radius * 0.12f);
-    const float letter = radius * 1.35f;
-    const ImVec2 ls = font->CalcTextSizeA(letter, FLT_MAX, 0.0f, "A");
-    DrawShadowedText(dl, font, letter, ImVec2(center.x - ls.x * 0.5f, center.y - ls.y * 0.5f),
-                     IM_COL32(255, 255, 255, a), "A");
+    const float r = minSide * 0.030f;                   // radio de la A
+    const float d = r * 1.40f;                          // distancia de X / Y / B al centro del rombo
+    const ImVec2 mid(vp->Pos.x + vp->Size.x * 0.575f, vp->Pos.y + vp->Size.y * 0.80f);
+    const ImVec2 aPos(mid.x + r * 1.30f, mid.y);
 
-    const float fs = radius * 1.15f;
+    // Fondo circular oscuro muy sutil detrás del rombo.
+    dl->AddCircleFilled(mid, d + r * 0.55f, IM_COL32(0, 0, 0, a / 6), 32);
+
+    // Franja de la acción: sale de la A hacia la derecha.
+    const float fs = r * 0.95f;
     const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, label);
-    DrawShadowedText(dl, font, fs, ImVec2(center.x + radius * 1.35f, center.y - ts.y * 0.5f),
-                     IM_COL32(255, 255, 255, a), label);
+    const float padX = r * 0.45f;
+    const ImVec2 pillMin(aPos.x, aPos.y - r * 0.62f);
+    const ImVec2 pillMax(aPos.x + r + ts.x + padX * 2.0f + r * 0.4f, aPos.y + r * 0.62f);
+    dl->AddRectFilled(pillMin, pillMax, IM_COL32(8, 8, 8, a * 6 / 10), r * 0.62f);
+    DrawShadowedText(dl, font, fs, ImVec2(aPos.x + r * 1.25f, aPos.y - ts.y * 0.5f), IM_COL32(255, 255, 255, a), label);
+
+    // X arriba, Y izquierda, B abajo: letras grises tenues.
+    const float lf = r * 0.72f;
+    const ImU32 grey = IM_COL32(190, 190, 190, a * 55 / 100);
+    const struct { const char* t; float dx; float dy; } others[3] = { { "X", 0.0f, -d }, { "Y", -d, 0.0f }, { "B", 0.0f, d } };
+    for (const auto& o : others) {
+        const ImVec2 sz = font->CalcTextSizeA(lf, FLT_MAX, 0.0f, o.t);
+        dl->AddText(font, lf, ImVec2(mid.x + o.dx - sz.x * 0.5f, mid.y + o.dy - sz.y * 0.5f), grey, o.t);
+    }
+
+    // A: círculo crema con aro negro grueso y letra negra.
+    dl->AddCircleFilled(aPos, r * 1.08f, IM_COL32(10, 10, 10, a), 32);
+    dl->AddCircleFilled(aPos, r * 0.90f, IM_COL32(245, 240, 228, a), 32);
+    const ImVec2 asz = font->CalcTextSizeA(r * 1.15f, FLT_MAX, 0.0f, "A");
+    dl->AddText(font, r * 1.15f, ImVec2(aPos.x - asz.x * 0.5f, aPos.y - asz.y * 0.5f), IM_COL32(20, 20, 20, a), "A");
 }
 
-// Grupo de la cruceta arriba a la izquierda, como el HUD del remake: hexágono del accesorio (cruz arriba), fila
-// ocarina / cruz / Navi y hexágono de las botas (cruz abajo).
 static void DrawHexSlot(ImDrawList* dl, ImVec2 c, float r, bool lit, int a) {
     ImVec2 pts[6];
     for (int i = 0; i < 6; i++) {
@@ -394,8 +425,8 @@ static void DrawHexSlot(ImDrawList* dl, ImVec2 c, float r, bool lit, int a) {
         pts[i] = ImVec2(c.x + r * std::cos(ang), c.y + r * std::sin(ang));
     }
     dl->AddConvexPolyFilled(pts, 6, IM_COL32(18, 16, 14, static_cast<int>(a * 0.88f)));
-    dl->AddPolyline(pts, 6, lit ? IM_COL32(255, 255, 255, a) : IM_COL32(120, 112, 100, a), ImDrawFlags_Closed,
-                    r * (lit ? 0.07f : 0.05f));
+    dl->AddPolyline(pts, 6, lit ? IM_COL32(255, 232, 150, a) : IM_COL32(170, 135, 70, a), ImDrawFlags_Closed,
+                    r * (lit ? 0.08f : 0.06f));
 }
 
 static void DrawDpadCluster(PlayState* play) {
@@ -445,9 +476,18 @@ static void DrawDpadCluster(PlayState* play) {
         const float po = h * 0.52f;
         const ImVec2 dots[4] = { ImVec2(acc.x, y - po), ImVec2(acc.x, y + po), ImVec2(acc.x - po, y),
                                  ImVec2(acc.x + po, y) };
-        for (const ImVec2& d : dots) {
+        for (int di = 0; di < 4; di++) {
+            const ImVec2& d = dots[di];
             dl->AddCircleFilled(ImVec2(d.x + pr * 0.15f, d.y + pr * 0.2f), pr, IM_COL32(0, 0, 0, a / 2), 16);
-            dl->AddCircleFilled(d, pr, IM_COL32(245, 245, 240, a), 16);
+            dl->AddCircleFilled(d, pr, IM_COL32(245, 240, 228, a), 16);
+            // Pequeña flecha oscura dentro de cada punto, apuntando hacia fuera.
+            const float ax = (di == 2) ? -1.0f : (di == 3) ? 1.0f : 0.0f;
+            const float ay = (di == 0) ? -1.0f : (di == 1) ? 1.0f : 0.0f;
+            const float t = pr * 0.55f;
+            dl->AddTriangleFilled(ImVec2(d.x + ax * t, d.y + ay * t),
+                                  ImVec2(d.x - ax * t * 0.2f + ay * t * 0.7f, d.y - ay * t * 0.2f + ax * t * 0.7f),
+                                  ImVec2(d.x - ax * t * 0.2f - ay * t * 0.7f, d.y - ay * t * 0.2f - ax * t * 0.7f),
+                                  IM_COL32(60, 56, 50, a));
         }
         // Navi: destello con dos alas; brillante solo cuando te llama.
         const bool naviCalls = play->interfaceCtx.naviCalling != 0;
@@ -513,8 +553,20 @@ static void DrawHudItemSlot(PlayState* play) {
     const ImVec2 mx(mn.x + box, mn.y + box);
     const int a = static_cast<int>(alpha * 255.0f);
 
-    dl->AddRectFilled(mn, mx, IM_COL32(24, 20, 16, static_cast<int>(alpha * 215.0f)), box * 0.08f);
-    dl->AddRect(mn, mx, IM_COL32(210, 200, 180, a), box * 0.08f, 0, box * 0.03f);
+    dl->AddRectFilled(mn, mx, IM_COL32(14, 13, 12, static_cast<int>(alpha * 235.0f)), box * 0.05f);
+    dl->AddRect(mn, mx, IM_COL32(190, 186, 176, a), box * 0.05f, 0, box * 0.022f);
+    // Esquinas adornadas muy sutiles, como el marco del remake.
+    for (int i = 0; i < 4; i++) {
+        const float sx = (i & 1) ? -1.0f : 1.0f;
+        const float sy = (i & 2) ? -1.0f : 1.0f;
+        const ImVec2 corner((i & 1) ? mx.x : mn.x, (i & 2) ? mx.y : mn.y);
+        const float o = box * 0.07f;
+        const float l = box * 0.10f;
+        dl->AddLine(ImVec2(corner.x + sx * o, corner.y + sy * (o + l)), ImVec2(corner.x + sx * o, corner.y + sy * o),
+                    IM_COL32(70, 68, 64, a), box * 0.016f);
+        dl->AddLine(ImVec2(corner.x + sx * o, corner.y + sy * o), ImVec2(corner.x + sx * (o + l), corner.y + sy * o),
+                    IM_COL32(70, 68, 64, a), box * 0.016f);
+    }
 
     const float pad = box * 0.12f;
     dl->AddImage(ItemIconTexture(it->second), ImVec2(mn.x + pad, mn.y + pad),
@@ -530,8 +582,28 @@ static void DrawHudItemSlot(PlayState* play) {
                          IM_COL32(255, 255, 255, a), buf);
     }
 
-    // Pestaña "R" arriba: recuerda que L/R eligen el objeto.
+    // Fila de cuadraditos con la pestaña "R" al centro: la posición del objeto equipado entre los del selector.
     const float tab = box * 0.26f;
+    {
+        int count = 0;
+        int index = 0;
+        CountSelectable(gSaveContext.equips.cButtonSlots[target], &count, &index);
+        const float sq = tab * 0.32f;
+        const float step = tab * 0.62f;
+        const float cy = mn.y - tab * 0.62f;
+        for (int k = -2; k <= 2; k++) {
+            if (k == 0 || count < 2) {
+                continue;
+            }
+            const int neighbour = index + k;
+            if (neighbour < 0 || neighbour >= count) {
+                continue;
+            }
+            const float cx = mn.x + box * 0.5f + k * step * 1.35f;
+            dl->AddRectFilled(ImVec2(cx - sq, cy - sq), ImVec2(cx + sq, cy + sq), IM_COL32(120, 132, 150, a * 3 / 4),
+                              sq * 0.25f);
+        }
+    }
     const ImVec2 tabMin(mn.x + box * 0.5f - tab * 0.5f, mn.y - tab * 1.15f);
     dl->AddRectFilled(tabMin, ImVec2(tabMin.x + tab, tabMin.y + tab), IM_COL32(235, 230, 220, a), tab * 0.25f);
     DrawCenteredText(dl, font, tab * 0.8f, ImVec2(tabMin.x + tab * 0.5f, tabMin.y + tab * 0.08f),
