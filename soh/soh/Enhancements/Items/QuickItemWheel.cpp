@@ -16,6 +16,8 @@
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ShipInit.hpp"
+#include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
+#include "soh/cvar_prefixes.h"
 #include "soh/SohGui/ImGuiUtils.h"
 #include "soh/util.h"
 
@@ -274,6 +276,26 @@ void ToggleIronBoots(PlayState* play) {
     Inventory_ChangeEquipment(EQUIP_TYPE_BOOTS, next);
     Player_SetEquipmentData(play, player);
     func_808328EC(player, next == EQUIP_VALUE_BOOTS_IRON ? NA_SE_PL_WALK_HEAVYBOOTS : NA_SE_PL_CHANGE_ARMS);
+}
+
+// Con el HUD del remake activo se ocultan los botones A/B/C y la cruceta de fábrica (el mod dibuja los suyos), aunque
+// el preset se haya aplicado con una versión anterior.
+void EnsureHidden(const char* cvar) {
+    if (CVarGetInteger(cvar, 0) != HIDDEN) {
+        CVarSetInteger(cvar, HIDDEN);
+    }
+}
+
+void EnsureRemakeHudHidden() {
+    EnsureHidden(CVAR_COSMETIC("HUD.AButton.PosType"));
+    EnsureHidden(CVAR_COSMETIC("HUD.BButton.PosType"));
+    EnsureHidden(CVAR_COSMETIC("HUD.CLeftButton.PosType"));
+    EnsureHidden(CVAR_COSMETIC("HUD.CDownButton.PosType"));
+    EnsureHidden(CVAR_COSMETIC("HUD.CRightButton.PosType"));
+    EnsureHidden(CVAR_COSMETIC("HUD.CUpButton.PosType"));
+    if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
+        EnsureHidden(CVAR_COSMETIC("HUD.Dpad.PosType"));
+    }
 }
 
 } // namespace
@@ -695,6 +717,9 @@ static void RegisterQuickItemWheel() {
             return;
         }
         Input* input = &play->state.input[0];
+        if (CVAR_REMAKE_HUD_VALUE) {
+            EnsureRemakeHudHidden();
+        }
         // Apuntando (honda, arco, bumerán...) el juego sale del apuntado con A, B o R. Aquí solo debe cancelar la B
         // del remake (A de Xbox, que llega como D-Derecha): se quitan A y B de Xbox y se da B al juego solo con esa.
         if (!sWheelOpen) {
