@@ -12,7 +12,7 @@ button.
 
 ## How to turn it on
 
-1. Open the menu (`Esc`) and go to **Enhancements**.
+1. Open the menu (`Esc`) and go to **Enhancements → Items**.
 2. Tick **Quick Item Select (Remake Style)**.
 3. Press **Apply Remake Controls**. This replaces the *gamepad* bindings (keyboard bindings are not touched) and
    turns on the remake camera, HUD and sprint options.
@@ -141,7 +141,7 @@ Harkinian. **No cambia el gameplay**: todo es opcional, viene desactivado y se p
 
 ## Cómo activarlo
 
-1. Abre el menú (`Esc`) y entra en **Enhancements**.
+1. Abre el menú (`Esc`) y entra en **Enhancements → Items**.
 2. Marca **Quick Item Select (Remake Style)**.
 3. Pulsa **Apply Remake Controls**. Esto reemplaza los botones del *mando* (el teclado no se toca) y activa la
    cámara, el HUD y el sprint del remake.
