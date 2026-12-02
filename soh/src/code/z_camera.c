@@ -4459,9 +4459,9 @@ s32 Camera_Subj3(Camera* camera) {
             VecSph backSph;
             f32 rightX = Math_SinS(sp60.rot.y + 0x4000);
             f32 rightZ = Math_CosS(sp60.rot.y + 0x4000);
-            const f32 backDist = 130.0f;
-            const f32 shoulder = 32.0f;
-            const f32 lift = 12.0f;
+            const f32 backDist = 190.0f;
+            const f32 shoulder = -45.0f;
+            const f32 lift = 18.0f;
 
             headPos.y += lift;
             backSph.r = 1.0f;

@@ -879,6 +879,59 @@ static void DrawPauseHints(PlayState* play) {
     }
 }
 
+// Mira en cruz al centro de la pantalla para el apuntado en tercera persona.
+static void DrawAimCrosshair(PlayState* play) {
+    if (play == nullptr || !CVarGetInteger(CVAR_ENHANCEMENT("RemakeThirdPersonAim"), 0)) {
+        return;
+    }
+    Camera* cam = play->cameraPtrs[CAM_ID_MAIN];
+    Player* player = GET_PLAYER(play);
+    if (cam == nullptr || player == nullptr || player->unk_6AD != 2 ||
+        !(cam->mode == CAM_MODE_AIM_ADULT || cam->mode == CAM_MODE_AIM_CHILD || cam->mode == CAM_MODE_AIM_BOOMERANG)) {
+        return;
+    }
+
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImFont* font = ImGui::GetFont();
+    const float minSide = std::min(vp->Size.x, vp->Size.y);
+    const ImVec2 c(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f);
+    const float arm = minSide * 0.035f;
+    const float gapIn = minSide * 0.008f;
+    const float th = std::max(2.0f, minSide * 0.003f);
+    const ImU32 white = IM_COL32(255, 255, 255, 235);
+    const ImU32 shadow = IM_COL32(0, 0, 0, 160);
+
+    // Cuatro brazos punteados (dos segmentos cada uno).
+    const float dirs[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+    for (const auto& d : dirs) {
+        for (int k = 0; k < 2; k++) {
+            const float a0 = gapIn + k * (arm * 0.55f);
+            const float a1 = a0 + arm * 0.35f;
+            ImVec2 p0(c.x + d[0] * a0, c.y + d[1] * a0);
+            ImVec2 p1(c.x + d[0] * a1, c.y + d[1] * a1);
+            dl->AddLine(ImVec2(p0.x + 1, p0.y + 1), ImVec2(p1.x + 1, p1.y + 1), shadow, th + 1.0f);
+            dl->AddLine(p0, p1, white, th);
+        }
+    }
+    dl->AddCircleFilled(ImVec2(c.x + 1, c.y + 1), th * 0.9f, shadow);
+    dl->AddCircleFilled(c, th * 0.9f, white);
+
+    // Municion junto a la mira (arco y honda).
+    int ammo = -1;
+    if (player->heldItemAction >= PLAYER_IA_BOW && player->heldItemAction <= PLAYER_IA_BOW_LIGHT) {
+        ammo = AMMO(ITEM_BOW);
+    } else if (player->heldItemAction == PLAYER_IA_SLINGSHOT) {
+        ammo = AMMO(ITEM_SLINGSHOT);
+    }
+    if (ammo >= 0) {
+        char buf[8];
+        snprintf(buf, sizeof(buf), "%d", ammo);
+        const float fs = minSide * 0.04f;
+        DrawShadowedText(dl, font, fs, ImVec2(c.x + arm * 1.4f, c.y - fs * 1.1f), white, buf);
+    }
+}
+
 void Window::Draw() {
     PlayState* play = gPlayState;
     // El HUD propio no se dibuja encima del menú de Ship.
@@ -889,6 +942,9 @@ void Window::Draw() {
         DrawImpulsePrompt(play);
         DrawPauseHints(play);
         DrawDpadCluster(play);
+    }
+    if (!shipMenuOpen) {
+        DrawAimCrosshair(play);
     }
     if (!CVAR_QUICK_WHEEL_VALUE || !CanOpenWheel(play)) {
         sWheelOpen = false;
