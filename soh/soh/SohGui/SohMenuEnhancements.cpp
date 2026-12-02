@@ -916,6 +916,11 @@ void SohMenu::AddMenuEnhancements() {
             "Hold L to pause the game and open a horizontal item bar. Move with the left stick, release L to "
             "equip the item to C-Down, or press B to cancel. Use \"Apply Remake Controls\" below to use the "
             "equipped item with ZR like in the remake."));
+    AddWidget(path, "Third-Person Aiming (Experimental)", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("RemakeThirdPersonAim"))
+        .Options(CheckboxOptions().Tooltip(
+            "Experimental. Aiming with the bow and slingshot keeps the camera behind Link's shoulder like in the "
+            "remake, instead of switching to first person. Turn on \"Aiming Reticle for the Bow/Slingshot\" to see where you are aiming."));
     AddWidget(path, "Apply Remake Controls", WIDGET_BUTTON)
         .Options(
             ButtonOptions()

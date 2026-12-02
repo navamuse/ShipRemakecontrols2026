@@ -4391,6 +4391,13 @@ s32 Camera_Subj3(Camera* camera) {
         camera->dist = subj3->eyeNextDist;
     }
 
+    // Remake-style third person aiming: skip the first person transition, the camera is placed below
+    const s32 thirdPersonAim = CVarGetInteger(CVAR_ENHANCEMENT("RemakeThirdPersonAim"), 0) &&
+                               (camera->mode == CAM_MODE_AIM_ADULT || camera->mode == CAM_MODE_AIM_CHILD);
+    if (thirdPersonAim) {
+        anim->animTimer = 0;
+    }
+
     tsph.r = anim->r;
     tsph.yaw = anim->yaw;
     tsph.pitch = anim->pitch;
@@ -4439,6 +4446,49 @@ s32 Camera_Subj3(Camera* camera) {
         Camera_Vec3fVecSphGeoAdd(eyeNext, at, &sp7C);
         sp7C.r = subj3->eyeDist;
         Camera_Vec3fVecSphGeoAdd(eye, at, &sp7C);
+
+        if (thirdPersonAim) {
+            // Camera behind Link's right shoulder, looking along the aiming direction.
+            // The arrow still flies along the player's aim, so the reticle stays at the center of the screen.
+            Vec3f zero = { 0.0f, 0.0f, 0.0f };
+            Vec3f backDir;
+            Vec3f headPos = sp60.pos;
+            Vec3f eyeTarget;
+            Vec3f atTarget;
+            VecSph backSph;
+            f32 rightX = Math_SinS(sp60.rot.y + 0x4000);
+            f32 rightZ = Math_CosS(sp60.rot.y + 0x4000);
+            const f32 backDist = 130.0f;
+            const f32 shoulder = 32.0f;
+            const f32 lift = 12.0f;
+
+            headPos.y += lift;
+            backSph.r = 1.0f;
+            backSph.yaw = BINANG_ROT180(sp60.rot.y);
+            backSph.pitch = sp60.rot.x;
+            Camera_Vec3fVecSphGeoAdd(&backDir, &zero, &backSph);
+
+            eyeTarget.x = headPos.x + backDir.x * backDist + rightX * shoulder;
+            eyeTarget.y = headPos.y + backDir.y * backDist;
+            eyeTarget.z = headPos.z + backDir.z * backDist + rightZ * shoulder;
+
+            if (!camera->play->envCtx.skyboxDisabled) {
+                Camera_BGCheck(camera, &headPos, &eyeTarget);
+            }
+
+            atTarget.x = eyeTarget.x - backDir.x * 200.0f;
+            atTarget.y = eyeTarget.y - backDir.y * 200.0f;
+            atTarget.z = eyeTarget.z - backDir.z * 200.0f;
+
+            // Smooth the movement so entering and leaving the aim does not snap
+            eye->x += (eyeTarget.x - eye->x) * 0.5f;
+            eye->y += (eyeTarget.y - eye->y) * 0.5f;
+            eye->z += (eyeTarget.z - eye->z) * 0.5f;
+            at->x += (atTarget.x - at->x) * 0.5f;
+            at->y += (atTarget.y - at->y) * 0.5f;
+            at->z += (atTarget.z - at->z) * 0.5f;
+            *eyeNext = *eye;
+        }
     }
 
     camera->posOffset.x = camera->at.x - playerPosRot->pos.x;
