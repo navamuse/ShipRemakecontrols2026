@@ -891,44 +891,32 @@ static void DrawAimCrosshair(PlayState* play) {
         return;
     }
 
+    // El gancho ya trae su propia mira.
+    if (player->heldItemAction == PLAYER_IA_HOOKSHOT || player->heldItemAction == PLAYER_IA_LONGSHOT) {
+        return;
+    }
+
     ImGuiViewport* vp = ImGui::GetMainViewport();
     ImDrawList* dl = ImGui::GetForegroundDrawList();
-    ImFont* font = ImGui::GetFont();
     const float minSide = std::min(vp->Size.x, vp->Size.y);
     const ImVec2 c(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f);
-    const float arm = minSide * 0.035f;
-    const float gapIn = minSide * 0.008f;
-    const float th = std::max(2.0f, minSide * 0.003f);
-    const ImU32 white = IM_COL32(255, 255, 255, 235);
-    const ImU32 shadow = IM_COL32(0, 0, 0, 160);
+    const float arm = minSide * 0.032f;
+    const float gap = minSide * 0.012f;
+    const float th = std::max(2.0f, minSide * 0.0035f);
 
-    // Cuatro brazos punteados (dos segmentos cada uno).
+    // Verde, rojo, azul o amarillo (como las muestras de referencia).
+    static const ImU32 colors[4] = { IM_COL32(40, 210, 130, 240), IM_COL32(235, 60, 60, 240),
+                                     IM_COL32(40, 170, 235, 240), IM_COL32(245, 215, 50, 240) };
+    const ImU32 col = colors[std::clamp(CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimCrosshairColor"), 0), 0, 3)];
+    const ImU32 shadow = IM_COL32(0, 0, 0, 120);
+
+    // Cruz con hueco al centro: cuatro brazos rectos, sin punto central.
     const float dirs[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
     for (const auto& d : dirs) {
-        for (int k = 0; k < 2; k++) {
-            const float a0 = gapIn + k * (arm * 0.55f);
-            const float a1 = a0 + arm * 0.35f;
-            ImVec2 p0(c.x + d[0] * a0, c.y + d[1] * a0);
-            ImVec2 p1(c.x + d[0] * a1, c.y + d[1] * a1);
-            dl->AddLine(ImVec2(p0.x + 1, p0.y + 1), ImVec2(p1.x + 1, p1.y + 1), shadow, th + 1.0f);
-            dl->AddLine(p0, p1, white, th);
-        }
-    }
-    dl->AddCircleFilled(ImVec2(c.x + 1, c.y + 1), th * 0.9f, shadow);
-    dl->AddCircleFilled(c, th * 0.9f, white);
-
-    // Municion junto a la mira (arco y honda).
-    int ammo = -1;
-    if (player->heldItemAction >= PLAYER_IA_BOW && player->heldItemAction <= PLAYER_IA_BOW_LIGHT) {
-        ammo = AMMO(ITEM_BOW);
-    } else if (player->heldItemAction == PLAYER_IA_SLINGSHOT) {
-        ammo = AMMO(ITEM_SLINGSHOT);
-    }
-    if (ammo >= 0) {
-        char buf[8];
-        snprintf(buf, sizeof(buf), "%d", ammo);
-        const float fs = minSide * 0.04f;
-        DrawShadowedText(dl, font, fs, ImVec2(c.x + arm * 1.4f, c.y - fs * 1.1f), white, buf);
+        ImVec2 p0(c.x + d[0] * gap, c.y + d[1] * gap);
+        ImVec2 p1(c.x + d[0] * (gap + arm), c.y + d[1] * (gap + arm));
+        dl->AddLine(ImVec2(p0.x + 1, p0.y + 1), ImVec2(p1.x + 1, p1.y + 1), shadow, th + 1.0f);
+        dl->AddLine(p0, p1, col, th);
     }
 }
 

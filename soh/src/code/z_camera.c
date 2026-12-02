@@ -4477,17 +4477,17 @@ s32 Camera_Subj3(Camera* camera) {
                 Camera_BGCheck(camera, &headPos, &eyeTarget);
             }
 
-            atTarget.x = eyeTarget.x - backDir.x * 200.0f;
-            atTarget.y = eyeTarget.y - backDir.y * 200.0f;
-            atTarget.z = eyeTarget.z - backDir.z * 200.0f;
+            // Look at the point where the aim line is 700 units away from Link, so the center of the screen
+            // converges with the line the projectile follows (no constant sideways offset).
+            atTarget.x = headPos.x - backDir.x * 700.0f;
+            atTarget.y = headPos.y - backDir.y * 700.0f;
+            atTarget.z = headPos.z - backDir.z * 700.0f;
 
-            // Smooth the movement so entering and leaving the aim does not snap
-            eye->x += (eyeTarget.x - eye->x) * 0.5f;
-            eye->y += (eyeTarget.y - eye->y) * 0.5f;
-            eye->z += (eyeTarget.z - eye->z) * 0.5f;
-            at->x += (atTarget.x - at->x) * 0.5f;
-            at->y += (atTarget.y - at->y) * 0.5f;
-            at->z += (atTarget.z - at->z) * 0.5f;
+            // Eye follows Link with a little weight, the aim point is always exact
+            eye->x += (eyeTarget.x - eye->x) * 0.4f;
+            eye->y += (eyeTarget.y - eye->y) * 0.4f;
+            eye->z += (eyeTarget.z - eye->z) * 0.4f;
+            *at = atTarget;
             *eyeNext = *eye;
         }
     }

@@ -921,6 +921,13 @@ void SohMenu::AddMenuEnhancements() {
         .Options(CheckboxOptions().Tooltip(
             "Experimental. Aiming with the bow, slingshot, boomerang and hookshot keeps the camera behind Link's shoulder like in the "
             "remake, instead of switching to first person. Turn on the aiming reticle options to see where you are aiming."));
+    static const std::map<int32_t, const char*> aimCrosshairColors = {
+        { 0, "Green" }, { 1, "Red" }, { 2, "Blue" }, { 3, "Yellow" }
+    };
+    AddWidget(path, "Aiming Crosshair Color", WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("RemakeAimCrosshairColor"))
+        .Options(ComboboxOptions().ComboMap(aimCrosshairColors).DefaultIndex(0).Tooltip(
+            "Color of the crosshair used by Third-Person Aiming."));
     AddWidget(path, "Apply Remake Controls", WIDGET_BUTTON)
         .Options(
             ButtonOptions()
