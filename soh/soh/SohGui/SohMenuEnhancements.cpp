@@ -919,8 +919,8 @@ void SohMenu::AddMenuEnhancements() {
     AddWidget(path, "Third-Person Aiming (Experimental)", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("RemakeThirdPersonAim"))
         .Options(CheckboxOptions().Tooltip(
-            "Experimental. Aiming with the bow and slingshot keeps the camera behind Link's shoulder like in the "
-            "remake, instead of switching to first person. Turn on \"Aiming Reticle for the Bow/Slingshot\" to see where you are aiming."));
+            "Experimental. Aiming with the bow, slingshot, boomerang and hookshot keeps the camera behind Link's shoulder like in the "
+            "remake, instead of switching to first person. Turn on the aiming reticle options to see where you are aiming."));
     AddWidget(path, "Apply Remake Controls", WIDGET_BUTTON)
         .Options(
             ButtonOptions()

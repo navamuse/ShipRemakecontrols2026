@@ -4393,7 +4393,8 @@ s32 Camera_Subj3(Camera* camera) {
 
     // Remake-style third person aiming: skip the first person transition, the camera is placed below
     const s32 thirdPersonAim = CVarGetInteger(CVAR_ENHANCEMENT("RemakeThirdPersonAim"), 0) &&
-                               (camera->mode == CAM_MODE_AIM_ADULT || camera->mode == CAM_MODE_AIM_CHILD);
+                               (camera->mode == CAM_MODE_AIM_ADULT || camera->mode == CAM_MODE_AIM_CHILD ||
+                                camera->mode == CAM_MODE_AIM_BOOMERANG);
     if (thirdPersonAim) {
         anim->animTimer = 0;
     }
