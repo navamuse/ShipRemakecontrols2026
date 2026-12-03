@@ -936,6 +936,19 @@ void SohMenu::AddMenuEnhancements() {
                      .DefaultValue(100)
                      .Format("%d%%")
                      .Tooltip("Size of the crosshair used by Third-Person Aiming."));
+    AddWidget(path, "Aiming Camera Distance: %d", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("RemakeAimCamDistance"))
+        .Options(IntSliderOptions().Min(80).Max(400).DefaultValue(240).Format("%d").Tooltip(
+            "Third-Person Aiming: how far behind Link the camera is. Higher shows more of Link."));
+    AddWidget(path, "Aiming Camera Side: %d", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("RemakeAimCamSide"))
+        .Options(IntSliderOptions().Min(-100).Max(100).DefaultValue(30).Format("%d").Tooltip(
+            "Third-Person Aiming: moves Link sideways on the screen. Positive moves Link to the right, negative to "
+            "the left."));
+    AddWidget(path, "Aiming Camera Height: %d", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("RemakeAimCamHeight"))
+        .Options(IntSliderOptions().Min(-40).Max(100).DefaultValue(16).Format("%d").Tooltip(
+            "Third-Person Aiming: camera height above Link's head. Higher moves Link lower on the screen."));
     AddWidget(path, "Apply Remake Controls", WIDGET_BUTTON)
         .Options(
             ButtonOptions()
