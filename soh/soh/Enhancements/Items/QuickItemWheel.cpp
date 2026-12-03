@@ -900,9 +900,10 @@ static void DrawAimCrosshair(PlayState* play) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const float minSide = std::min(vp->Size.x, vp->Size.y);
     const ImVec2 c(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f);
-    const float arm = minSide * 0.032f;
-    const float gap = minSide * 0.012f;
-    const float th = std::max(2.0f, minSide * 0.0035f);
+    const float scale = std::clamp(CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimCrosshairSize"), 100), 50, 250) / 100.0f;
+    const float arm = minSide * 0.032f * scale;
+    const float gap = minSide * 0.012f * scale;
+    const float th = std::max(2.0f, minSide * 0.0035f * scale);
 
     // Verde, rojo, azul o amarillo (como las muestras de referencia).
     static const ImU32 colors[4] = { IM_COL32(40, 210, 130, 240), IM_COL32(235, 60, 60, 240),

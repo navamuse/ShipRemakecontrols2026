@@ -928,6 +928,14 @@ void SohMenu::AddMenuEnhancements() {
         .CVar(CVAR_ENHANCEMENT("RemakeAimCrosshairColor"))
         .Options(ComboboxOptions().ComboMap(aimCrosshairColors).DefaultIndex(0).Tooltip(
             "Color of the crosshair used by Third-Person Aiming."));
+    AddWidget(path, "Aiming Crosshair Size: %d%%", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("RemakeAimCrosshairSize"))
+        .Options(IntSliderOptions()
+                     .Min(50)
+                     .Max(250)
+                     .DefaultValue(100)
+                     .Format("%d%%")
+                     .Tooltip("Size of the crosshair used by Third-Person Aiming."));
     AddWidget(path, "Apply Remake Controls", WIDGET_BUTTON)
         .Options(
             ButtonOptions()
