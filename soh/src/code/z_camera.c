@@ -4487,7 +4487,22 @@ s32 Camera_Subj3(Camera* camera) {
             eye->x += (eyeTarget.x - eye->x) * 0.4f;
             eye->y += (eyeTarget.y - eye->y) * 0.4f;
             eye->z += (eyeTarget.z - eye->z) * 0.4f;
-            *at = atTarget;
+            // Keep "at" close to the eye (only the direction matters). A far "at" makes the normal camera swing
+            // wildly when leaving the aiming mode.
+            {
+                Vec3f dir;
+                f32 len;
+                dir.x = atTarget.x - eye->x;
+                dir.y = atTarget.y - eye->y;
+                dir.z = atTarget.z - eye->z;
+                len = sqrtf(SQ(dir.x) + SQ(dir.y) + SQ(dir.z));
+                if (len < 1.0f) {
+                    len = 1.0f;
+                }
+                at->x = eye->x + dir.x / len * 100.0f;
+                at->y = eye->y + dir.y / len * 100.0f;
+                at->z = eye->z + dir.z / len * 100.0f;
+            }
             *eyeNext = *eye;
         }
     }

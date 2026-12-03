@@ -238,6 +238,44 @@ void EnArrow_Shoot(EnArrow* this, PlayState* play) {
         EnArrow_SetupAction(this, EnArrow_Fly);
         Math_Vec3f_Copy(&this->unk_210, &this->actor.world.pos);
 
+        // Third-person aiming: send the projectile through the center of the screen (the crosshair)
+        if (this->actor.params != ARROW_NUT && CVarGetInteger(CVAR_ENHANCEMENT("RemakeThirdPersonAim"), 0)) {
+            Camera* cam = Play_GetCamera(play, CAM_ID_MAIN);
+            if (cam != NULL && (cam->mode == CAM_MODE_AIM_ADULT || cam->mode == CAM_MODE_AIM_CHILD ||
+                                cam->mode == CAM_MODE_AIM_BOOMERANG)) {
+                Vec3f dir;
+                Vec3f far;
+                Vec3f hit;
+                Vec3f target;
+                CollisionPoly* poly;
+                s32 bgId;
+                f32 len;
+                f32 xz;
+
+                dir.x = cam->at.x - cam->eye.x;
+                dir.y = cam->at.y - cam->eye.y;
+                dir.z = cam->at.z - cam->eye.z;
+                len = sqrtf(SQ(dir.x) + SQ(dir.y) + SQ(dir.z));
+                if (len > 1.0f) {
+                    far.x = cam->eye.x + dir.x / len * 1500.0f;
+                    far.y = cam->eye.y + dir.y / len * 1500.0f;
+                    far.z = cam->eye.z + dir.z / len * 1500.0f;
+                    target = far;
+                    if (BgCheck_CameraLineTest1(&play->colCtx, &cam->eye, &far, &hit, &poly, 1, 1, 1, -1, &bgId)) {
+                        target = hit;
+                    }
+                    dir.x = target.x - this->actor.world.pos.x;
+                    dir.y = target.y - this->actor.world.pos.y;
+                    dir.z = target.z - this->actor.world.pos.z;
+                    xz = sqrtf(SQ(dir.x) + SQ(dir.z));
+                    this->actor.world.rot.y = Math_Atan2S(dir.z, dir.x);
+                    this->actor.world.rot.x = Math_Atan2S(xz, -dir.y);
+                    this->actor.shape.rot.y = this->actor.world.rot.y;
+                    this->actor.shape.rot.x = this->actor.world.rot.x;
+                }
+            }
+        }
+
         if (this->actor.params >= ARROW_SEED) {
             Actor_SetProjectileSpeed(&this->actor, 80.0f);
             this->timer = 15;
