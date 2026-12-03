@@ -938,16 +938,16 @@ void SohMenu::AddMenuEnhancements() {
                      .Tooltip("Size of the crosshair used by Third-Person Aiming."));
     AddWidget(path, "Aiming Camera Distance: %d", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("RemakeAimCamDistance"))
-        .Options(IntSliderOptions().Min(80).Max(400).DefaultValue(240).Format("%d").Tooltip(
+        .Options(IntSliderOptions().Min(80).Max(600).DefaultValue(350).Format("%d").Tooltip(
             "Third-Person Aiming: how far behind Link the camera is. Higher shows more of Link."));
     AddWidget(path, "Aiming Camera Side: %d", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("RemakeAimCamSide"))
-        .Options(IntSliderOptions().Min(-100).Max(100).DefaultValue(30).Format("%d").Tooltip(
+        .Options(IntSliderOptions().Min(-200).Max(200).DefaultValue(100).Format("%d").Tooltip(
             "Third-Person Aiming: moves Link sideways on the screen. Positive moves Link to the right, negative to "
             "the left."));
     AddWidget(path, "Aiming Camera Height: %d", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("RemakeAimCamHeight"))
-        .Options(IntSliderOptions().Min(-40).Max(100).DefaultValue(16).Format("%d").Tooltip(
+        .Options(IntSliderOptions().Min(-80).Max(100).DefaultValue(-8).Format("%d").Tooltip(
             "Third-Person Aiming: camera height above Link's head. Higher moves Link lower on the screen."));
     AddWidget(path, "Aiming Torso Movement: %d%%", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ENHANCEMENT("RemakeAimTorsoMotion"))

@@ -4465,9 +4465,9 @@ s32 Camera_Subj3(Camera* camera) {
             f32 rightX = Math_SinS(sp60.rot.y + 0x4000);
             f32 rightZ = Math_CosS(sp60.rot.y + 0x4000);
             const f32 heightScale = playerHeight / 68.0f;
-            const f32 backDist = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimCamDistance"), 240) * heightScale;
-            const f32 shoulder = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimCamSide"), 30) * heightScale;
-            const f32 lift = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimCamHeight"), 16) * heightScale;
+            const f32 backDist = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimCamDistance"), 350) * heightScale;
+            const f32 shoulder = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimCamSide"), 100) * heightScale;
+            const f32 lift = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimCamHeight"), -8) * heightScale;
 
             headPos.y += lift;
             backSph.r = 1.0f;
