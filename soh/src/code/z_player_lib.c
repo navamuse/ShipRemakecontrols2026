@@ -17,6 +17,8 @@
 extern s16 gAimSwayY;
 extern s16 gAimSwayZ;
 extern u32 gAimSwayFrame;
+extern s16 gAimHeadNod;
+extern s16 gAimHeadRoll;
 
 typedef struct {
     /* 0x00 */ u8 flag;
@@ -1340,6 +1342,10 @@ s32 Player_OverrideLimbDrawGameplayCommon(PlayState* play, s32 limbIndex, Gfx** 
             rot->x += this->headLimbRot.z;
             rot->y -= this->headLimbRot.y;
             rot->z += this->headLimbRot.x;
+            if ((this == GET_PLAYER(play)) && ((u32)(play->gameplayFrames - gAimSwayFrame) <= 2)) {
+                rot->z += gAimHeadNod;
+                rot->x += gAimHeadRoll;
+            }
         } else if (limbIndex == PLAYER_LIMB_L_HAND) {
             if (CVarGetInteger(CVAR_COSMETIC("Link.SwordScale.Changed"), 0)) {
                 f32 scale = CVarGetFloat(CVAR_COSMETIC("Link.SwordScale.Value"), 1.0f);

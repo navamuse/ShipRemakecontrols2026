@@ -12850,6 +12850,8 @@ void func_8084B158(PlayState* play, Player* this, Input* input, f32 arg3) {
 s16 gAimSwayY = 0;
 s16 gAimSwayZ = 0;
 u32 gAimSwayFrame = 0xFFFFFFFF;
+s16 gAimHeadNod = 0;
+s16 gAimHeadRoll = 0;
 
 void Player_Action_8084B1D8(Player* this, PlayState* play) {
     if (this->stateFlags1 & PLAYER_STATE1_IN_WATER) {
@@ -12906,6 +12908,20 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
             targetY = strength * speedNorm * 0x600 * sinf(phase * 2.0f * M_PI);
             targetZ = strength * speedNorm *
                       (0x300 * sinf(phase * 4.0f * M_PI) - 0x500 * Math_SinS(relYaw));
+        }
+        {
+            // Head and cap bob: nod twice per stride, roll against the torso lean
+            f32 nodT = 0.0f;
+            f32 rollT = 0.0f;
+            if (targetY != 0.0f || targetZ != 0.0f) {
+                f32 endF = (this->skelAnime.endFrame > 1.0f) ? this->skelAnime.endFrame : 1.0f;
+                f32 ph = this->skelAnime.curFrame / endF;
+                f32 sp = CLAMP(this->linearVelocity / 6.0f, 0.0f, 1.0f);
+                nodT = strength * sp * 0x380 * sinf(ph * 4.0f * M_PI + 0.8f);
+                rollT = strength * sp * 0x400 * sinf(ph * 2.0f * M_PI + 1.2f);
+            }
+            gAimHeadNod += (s16)((nodT - gAimHeadNod) * 0.35f);
+            gAimHeadRoll += (s16)((rollT - gAimHeadRoll) * 0.35f);
         }
         gAimSwayY += (s16)((targetY - gAimSwayY) * 0.35f);
         gAimSwayZ += (s16)((targetZ - gAimSwayZ) * 0.35f);
