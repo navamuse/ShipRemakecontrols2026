@@ -12856,6 +12856,34 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
         Player_DecelerateToZero(this);
     }
 
+    // Third-person aiming: while moving, the legs play a locomotion animation (the arms keep the aiming pose,
+    // Player_UpdateUpperBody copies only the upper body limbs into the main skeleton while moving).
+    // This must run before Player_UpdateUpperBody so the upper body copy is applied last.
+    if (CVarGetInteger(CVAR_ENHANCEMENT("RemakeThirdPersonAim"), 0) && (this->unk_6AD == 2) &&
+        !(this->stateFlags1 & (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_ON_HORSE)) &&
+        (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && (this->linearVelocity > 0.5f)) {
+        static LinkAnimationHeader* sAimMoveAnim = NULL;
+        LinkAnimationHeader* moveAnim;
+        s16 relYaw = this->yaw - this->actor.shape.rot.y;
+
+        if (ABS(relYaw) <= 0x2000) {
+            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_run, this->modelAnimType);
+        } else if (ABS(relYaw) >= 0x6000) {
+            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_back_walk, this->modelAnimType);
+        } else if (relYaw > 0) {
+            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_side_walkL, this->modelAnimType);
+        } else {
+            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_side_walkR, this->modelAnimType);
+        }
+
+        if (this->skelAnime.animation != moveAnim || sAimMoveAnim != moveAnim) {
+            sAimMoveAnim = moveAnim;
+            Player_AnimChangeLoopMorph(play, this, moveAnim);
+        }
+        this->skelAnime.playSpeed = CLAMP(this->linearVelocity * 0.3f + 0.6f, 0.8f, 2.0f);
+        LinkAnimation_Update(play, &this->skelAnime);
+    }
+
     if ((this->unk_6AD == 2) && (func_8002DD6C(this) || func_808332E4(this))) {
         Player_UpdateUpperBody(this, play);
     }
