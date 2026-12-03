@@ -11,6 +11,10 @@
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 
+extern Vec3f gThirdPersonAimEye;
+extern Vec3f gThirdPersonAimAt;
+extern u32 gThirdPersonAimFrame;
+
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED)
 
 void EnArrow_Init(Actor* thisx, PlayState* play);
@@ -240,9 +244,7 @@ void EnArrow_Shoot(EnArrow* this, PlayState* play) {
 
         // Third-person aiming: send the projectile through the center of the screen (the crosshair)
         if (this->actor.params != ARROW_NUT && CVarGetInteger(CVAR_ENHANCEMENT("RemakeThirdPersonAim"), 0)) {
-            Camera* cam = Play_GetCamera(play, CAM_ID_MAIN);
-            if (cam != NULL && (cam->mode == CAM_MODE_AIM_ADULT || cam->mode == CAM_MODE_AIM_CHILD ||
-                                cam->mode == CAM_MODE_AIM_BOOMERANG)) {
+            if ((u32)(play->gameplayFrames - gThirdPersonAimFrame) <= 8) {
                 Vec3f dir;
                 Vec3f far;
                 Vec3f hit;
@@ -252,16 +254,16 @@ void EnArrow_Shoot(EnArrow* this, PlayState* play) {
                 f32 len;
                 f32 xz;
 
-                dir.x = cam->at.x - cam->eye.x;
-                dir.y = cam->at.y - cam->eye.y;
-                dir.z = cam->at.z - cam->eye.z;
+                dir.x = gThirdPersonAimAt.x - gThirdPersonAimEye.x;
+                dir.y = gThirdPersonAimAt.y - gThirdPersonAimEye.y;
+                dir.z = gThirdPersonAimAt.z - gThirdPersonAimEye.z;
                 len = sqrtf(SQ(dir.x) + SQ(dir.y) + SQ(dir.z));
                 if (len > 1.0f) {
-                    far.x = cam->eye.x + dir.x / len * 1500.0f;
-                    far.y = cam->eye.y + dir.y / len * 1500.0f;
-                    far.z = cam->eye.z + dir.z / len * 1500.0f;
+                    far.x = gThirdPersonAimEye.x + dir.x / len * 1500.0f;
+                    far.y = gThirdPersonAimEye.y + dir.y / len * 1500.0f;
+                    far.z = gThirdPersonAimEye.z + dir.z / len * 1500.0f;
                     target = far;
-                    if (BgCheck_CameraLineTest1(&play->colCtx, &cam->eye, &far, &hit, &poly, 1, 1, 1, -1, &bgId)) {
+                    if (BgCheck_CameraLineTest1(&play->colCtx, &gThirdPersonAimEye, &far, &hit, &poly, 1, 1, 1, -1, &bgId)) {
                         target = hit;
                     }
                     dir.x = target.x - this->actor.world.pos.x;

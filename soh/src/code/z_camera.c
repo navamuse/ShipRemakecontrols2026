@@ -4329,6 +4329,11 @@ s32 Camera_Subj2(Camera* camera) {
 /**
  * First person view
  */
+// Last third person aiming sight line, used by arrows and seeds to fly through the crosshair
+Vec3f gThirdPersonAimEye;
+Vec3f gThirdPersonAimAt;
+u32 gThirdPersonAimFrame = 0xFFFFFFFF;
+
 s32 Camera_Subj3(Camera* camera) {
     Vec3f* eye = &camera->eye;
     Vec3f* at = &camera->at;
@@ -4504,6 +4509,9 @@ s32 Camera_Subj3(Camera* camera) {
                 at->z = eye->z + dir.z / len * 100.0f;
             }
             *eyeNext = *eye;
+            gThirdPersonAimEye = *eye;
+            gThirdPersonAimAt = *at;
+            gThirdPersonAimFrame = camera->play->gameplayFrames;
         }
     }
 
