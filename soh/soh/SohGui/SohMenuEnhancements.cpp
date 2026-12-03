@@ -949,6 +949,10 @@ void SohMenu::AddMenuEnhancements() {
         .CVar(CVAR_ENHANCEMENT("RemakeAimCamHeight"))
         .Options(IntSliderOptions().Min(-40).Max(100).DefaultValue(16).Format("%d").Tooltip(
             "Third-Person Aiming: camera height above Link's head. Higher moves Link lower on the screen."));
+    AddWidget(path, "Aiming Torso Movement: %d%%", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("RemakeAimTorsoMotion"))
+        .Options(IntSliderOptions().Min(0).Max(300).DefaultValue(100).Format("%d%%").Tooltip(
+            "Third-Person Aiming: how much Link's torso moves while walking and aiming. 0 keeps it stiff."));
     AddWidget(path, "Apply Remake Controls", WIDGET_BUTTON)
         .Options(
             ButtonOptions()

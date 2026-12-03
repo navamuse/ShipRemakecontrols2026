@@ -12846,6 +12846,11 @@ void func_8084B158(PlayState* play, Player* this, Input* input, f32 arg3) {
     LinkAnimation_Update(play, &this->skelAnime);
 }
 
+// Third-person aiming torso motion, applied to the upper limb in Player_OverrideLimbDrawGameplayDefault
+s16 gAimSwayY = 0;
+s16 gAimSwayZ = 0;
+u32 gAimSwayFrame = 0xFFFFFFFF;
+
 void Player_Action_8084B1D8(Player* this, PlayState* play) {
     if (this->stateFlags1 & PLAYER_STATE1_IN_WATER) {
         func_8084B000(this);
@@ -12882,6 +12887,29 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
         }
         this->skelAnime.playSpeed = CLAMP(this->linearVelocity * 0.3f + 0.6f, 0.8f, 2.0f);
         LinkAnimation_Update(play, &this->skelAnime);
+    }
+
+    // Torso motion while moving and aiming: shoulders counter-twist with the stride and lean toward the movement
+    // direction, so the upper body is not stiff.
+    if (CVarGetInteger(CVAR_ENHANCEMENT("RemakeThirdPersonAim"), 0) && (this->unk_6AD == 2)) {
+        f32 strength = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimTorsoMotion"), 100) / 100.0f;
+        f32 targetY = 0.0f;
+        f32 targetZ = 0.0f;
+
+        if (!(this->stateFlags1 & (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_ON_HORSE)) &&
+            (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && (this->linearVelocity > 0.5f)) {
+            f32 speedNorm = CLAMP(this->linearVelocity / 6.0f, 0.0f, 1.0f);
+            f32 endFrame = (this->skelAnime.endFrame > 1.0f) ? this->skelAnime.endFrame : 1.0f;
+            f32 phase = this->skelAnime.curFrame / endFrame;
+            s16 relYaw = this->yaw - this->actor.shape.rot.y;
+
+            targetY = strength * speedNorm * 0x600 * sinf(phase * 2.0f * M_PI);
+            targetZ = strength * speedNorm *
+                      (0x300 * sinf(phase * 4.0f * M_PI) - 0x500 * Math_SinS(relYaw));
+        }
+        gAimSwayY += (s16)((targetY - gAimSwayY) * 0.35f);
+        gAimSwayZ += (s16)((targetZ - gAimSwayZ) * 0.35f);
+        gAimSwayFrame = play->gameplayFrames;
     }
 
     if ((this->unk_6AD == 2) && (func_8002DD6C(this) || func_808332E4(this))) {

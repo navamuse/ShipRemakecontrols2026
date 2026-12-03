@@ -14,6 +14,10 @@
 #include <stdlib.h>
 #include <libultraship/bridge/consolevariablebridge.h>
 
+extern s16 gAimSwayY;
+extern s16 gAimSwayZ;
+extern u32 gAimSwayFrame;
+
 typedef struct {
     /* 0x00 */ u8 flag;
     /* 0x02 */ u16 textId;
@@ -1357,6 +1361,12 @@ s32 Player_OverrideLimbDrawGameplayCommon(PlayState* play, s32 limbIndex, Gfx** 
             }
             if (this->upperLimbRot.z != 0) {
                 Matrix_RotateZ(this->upperLimbRot.z * (M_PI / 0x8000), MTXMODE_APPLY);
+            }
+            // Third-person aiming torso motion
+            if ((this == GET_PLAYER(play)) && ((u32)(play->gameplayFrames - gAimSwayFrame) <= 2) &&
+                (gAimSwayY != 0 || gAimSwayZ != 0)) {
+                Matrix_RotateY(gAimSwayY * (M_PI / 0x8000), MTXMODE_APPLY);
+                Matrix_RotateZ(gAimSwayZ * (M_PI / 0x8000), MTXMODE_APPLY);
             }
         } else if (limbIndex == PLAYER_LIMB_L_THIGH) {
             func_8008F87C(play, this, &this->skelAnime, pos, rot, PLAYER_LIMB_L_THIGH, PLAYER_LIMB_L_SHIN,
