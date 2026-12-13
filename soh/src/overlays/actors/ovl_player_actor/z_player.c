@@ -12854,6 +12854,8 @@ s16 gAimHeadNod = 0;
 s16 gAimHeadRoll = 0;
 s16 gAimHatPitch = 0;
 s16 gAimHatRoll = 0;
+s16 gAimHipY = 0;
+s16 gAimHipZ = 0;
 
 void Player_Action_8084B1D8(Player* this, PlayState* play) {
     if (this->stateFlags1 & PLAYER_STATE1_IN_WATER) {
@@ -12889,7 +12891,7 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
             sAimMoveAnim = moveAnim;
             Player_AnimChangeLoopMorph(play, this, moveAnim);
         }
-        this->skelAnime.playSpeed = CLAMP(this->linearVelocity * 0.3f + 0.6f, 0.8f, 2.0f);
+        this->skelAnime.playSpeed = CLAMP(this->linearVelocity * 0.22f + 0.55f, 0.75f, 1.6f);
         LinkAnimation_Update(play, &this->skelAnime);
     }
 
@@ -12940,6 +12942,20 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
             }
             gAimHeadNod += (s16)((nodT - gAimHeadNod) * 0.25f);
             gAimHeadRoll += (s16)((rollT - gAimHeadRoll) * 0.25f);
+        }
+        {
+            // Hips: twist against the shoulders and drop the pelvis on each step, like the remake's gait
+            f32 hipY = 0.0f;
+            f32 hipZ = 0.0f;
+            if (targetY != 0.0f || targetZ != 0.0f) {
+                f32 endF2 = (this->skelAnime.endFrame > 1.0f) ? this->skelAnime.endFrame : 1.0f;
+                f32 ph2 = this->skelAnime.curFrame / endF2;
+                f32 sp2 = CLAMP(this->linearVelocity / 6.0f, 0.0f, 1.0f);
+                hipY = -strength * sp2 * 0x500 * sinf(ph2 * 2.0f * M_PI);
+                hipZ = strength * sp2 * 0x380 * sinf(ph2 * 4.0f * M_PI + 0.5f);
+            }
+            gAimHipY += (s16)((hipY - gAimHipY) * 0.35f);
+            gAimHipZ += (s16)((hipZ - gAimHipZ) * 0.35f);
         }
         gAimSwayY += (s16)((targetY - gAimSwayY) * 0.35f);
         gAimSwayZ += (s16)((targetZ - gAimSwayZ) * 0.35f);

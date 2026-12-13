@@ -21,6 +21,8 @@ extern s16 gAimHeadNod;
 extern s16 gAimHeadRoll;
 extern s16 gAimHatPitch;
 extern s16 gAimHatRoll;
+extern s16 gAimHipY;
+extern s16 gAimHipZ;
 
 typedef struct {
     /* 0x00 */ u8 flag;
@@ -1458,6 +1460,10 @@ s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx**
             }
 
         } else if (limbIndex == PLAYER_LIMB_WAIST) {
+            if ((this == GET_PLAYER(play)) && ((u32)(play->gameplayFrames - gAimSwayFrame) <= 2)) {
+                rot->y += gAimHipY;
+                rot->z += gAimHipZ;
+            }
 
             if (!Player_IsCustomLinkModel()) {
                 *dList = ResourceMgr_LoadGfxByName(
