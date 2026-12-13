@@ -12893,6 +12893,36 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
         }
         this->skelAnime.playSpeed = CLAMP(this->linearVelocity * 0.22f + 0.55f, 0.75f, 1.6f);
         LinkAnimation_Update(play, &this->skelAnime);
+
+        {
+            // Wider, looser stride: exaggerate each leg joint's swing around its own running average. Working from
+            // the animation's own values keeps the axes right whatever the limb orientation is.
+            static const u8 sLegLimbs[6] = { PLAYER_LIMB_R_THIGH, PLAYER_LIMB_R_SHIN, PLAYER_LIMB_R_FOOT,
+                                             PLAYER_LIMB_L_THIGH, PLAYER_LIMB_L_SHIN, PLAYER_LIMB_L_FOOT };
+            static const f32 sLegGain[6] = { 0.45f, 0.55f, 0.20f, 0.45f, 0.55f, 0.20f };
+            static f32 sLegMean[6][3];
+            static LinkAnimationHeader* sLegMeanAnim = NULL;
+            f32 legStrength = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimTorsoMotion"), 100) / 100.0f;
+            s32 i;
+
+            for (i = 0; i < 6; i++) {
+                Vec3s* j = &this->skelAnime.jointTable[sLegLimbs[i]];
+                s16 vals[3] = { j->x, j->y, j->z };
+                s32 k;
+
+                for (k = 0; k < 3; k++) {
+                    if (sLegMeanAnim != moveAnim) {
+                        sLegMean[i][k] = vals[k];
+                    }
+                    sLegMean[i][k] += (s16)(vals[k] - (s16)sLegMean[i][k]) * 0.06f;
+                    vals[k] += (s16)((s16)(vals[k] - (s16)sLegMean[i][k]) * sLegGain[i] * legStrength);
+                }
+                j->x = vals[0];
+                j->y = vals[1];
+                j->z = vals[2];
+            }
+            sLegMeanAnim = moveAnim;
+        }
     }
 
     // Torso motion while moving and aiming: shoulders counter-twist with the stride and lean toward the movement
