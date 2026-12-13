@@ -953,6 +953,11 @@ void SohMenu::AddMenuEnhancements() {
         .CVar(CVAR_ENHANCEMENT("RemakeAimTorsoMotion"))
         .Options(IntSliderOptions().Min(0).Max(300).DefaultValue(100).Format("%d%%").Tooltip(
             "Third-Person Aiming: how much Link's torso moves while walking and aiming. 0 keeps it stiff."));
+    AddWidget(path, "Aiming Weapon Tilt: %d%%", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("RemakeAimWeaponMotion"))
+        .Options(IntSliderOptions().Min(0).Max(100).DefaultValue(50).Format("%d%%").Tooltip(
+            "Third-Person Aiming: how much the bow/weapon tilts up and down when you move the aim. Lower is calmer. "
+            "Only changes how it looks; shots still go where the crosshair points."));
     AddWidget(path, "Apply Remake Controls", WIDGET_BUTTON)
         .Options(
             ButtonOptions()

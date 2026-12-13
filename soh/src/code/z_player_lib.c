@@ -1373,7 +1373,14 @@ s32 Player_OverrideLimbDrawGameplayCommon(PlayState* play, s32 limbIndex, Gfx** 
                 Matrix_RotateY(this->upperLimbRot.y * (M_PI / 0x8000), MTXMODE_APPLY);
             }
             if (this->upperLimbRot.x != 0) {
-                Matrix_RotateX(this->upperLimbRot.x * (M_PI / 0x8000), MTXMODE_APPLY);
+                f32 pitchScale = 1.0f;
+                // Third-person aiming: tone down how far the weapon tilts when aiming up and down (visual only,
+                // the shot itself follows the camera line).
+                if ((this == GET_PLAYER(play)) && (this->unk_6AD == 2) &&
+                    CVarGetInteger(CVAR_ENHANCEMENT("RemakeThirdPersonAim"), 0)) {
+                    pitchScale = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimWeaponMotion"), 50) / 100.0f;
+                }
+                Matrix_RotateX(this->upperLimbRot.x * pitchScale * (M_PI / 0x8000), MTXMODE_APPLY);
             }
             if (this->upperLimbRot.z != 0) {
                 Matrix_RotateZ(this->upperLimbRot.z * (M_PI / 0x8000), MTXMODE_APPLY);
