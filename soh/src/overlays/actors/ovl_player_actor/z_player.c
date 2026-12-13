@@ -8910,7 +8910,7 @@ void Player_Action_80842180(Player* this, PlayState* play) {
                 if (!CHECK_BTN_ALL(sControlInput->cur.button, BTN_A) || speedTarget == 0.0f) {
                     gPlayerRollSprint = 0;
                 } else {
-                    speedTarget *= 1.3f;
+                    speedTarget *= 1.4f;
                 }
             }
             if (GameInteractor_Should(VB_PLAYER_MODIFY_RUN_SPEED, true, this, &speedTarget, &yawTarget)) {
@@ -12727,7 +12727,7 @@ void func_8084AEEC(Player* this, f32* arg1, f32 arg2, s16 arg3) {
     GameInteractor_Should(VB_PLAYER_MODIFY_SWIM_SPEED, true, this, &temp2, sControlInput != NULL);
     if (arg1 == &this->linearVelocity) {
         if (gPlayerImpulseTimer != 0) {
-            const f32 impulseBoost = 1.0f + 0.3f * (gPlayerImpulseTimer / 20.0f);
+            const f32 impulseBoost = 1.0f + 0.4f * (gPlayerImpulseTimer / 20.0f);
             temp2 *= impulseBoost;
             arg2 *= impulseBoost;
         }
@@ -13377,8 +13377,8 @@ void Player_Action_8084BF1C(Player* this, PlayState* play) {
         phi_f2 = -1.0f;
     }
 
-    // Sprint (mantener X): la velocidad de trepa sube un 30 % sobre la que marca el stick.
-    this->skelAnime.playSpeed = phi_f2 * phi_f0 * (1.0f + 0.3f * (gPlayerImpulseTimer / 20.0f)) +
+    // Sprint (mantener X): la velocidad de trepa sube un 40 % sobre la que marca el stick.
+    this->skelAnime.playSpeed = phi_f2 * phi_f0 * (1.0f + 0.4f * (gPlayerImpulseTimer / 20.0f)) +
                                 phi_f2 * CVarGetInteger(CVAR_ENHANCEMENT("ClimbSpeed"), 0);
 
     if (this->av2.actionVar2 >= 0) {
