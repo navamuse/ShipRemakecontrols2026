@@ -12852,6 +12852,8 @@ s16 gAimSwayZ = 0;
 u32 gAimSwayFrame = 0xFFFFFFFF;
 s16 gAimHeadNod = 0;
 s16 gAimHeadRoll = 0;
+s16 gAimHatPitch = 0;
+s16 gAimHatRoll = 0;
 
 void Player_Action_8084B1D8(Player* this, PlayState* play) {
     if (this->stateFlags1 & PLAYER_STATE1_IN_WATER) {
@@ -12919,6 +12921,22 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
                 f32 sp = CLAMP(this->linearVelocity / 6.0f, 0.0f, 1.0f);
                 nodT = strength * sp * 0x500 * sinf(ph * 4.0f * M_PI + 0.8f);
                 rollT = strength * sp * 0xA00 * sinf(ph * 2.0f * M_PI + 1.2f);
+            }
+            {
+                // Cap tail: a damped spring that lags behind the head and the speed changes, so it swings loosely
+                static f32 hatP = 0.0f, hatPV = 0.0f, hatR = 0.0f, hatRV = 0.0f, prevVel = 0.0f;
+                f32 nodVel = nodT - gAimHeadNod;
+                f32 rollVel = rollT - gAimHeadRoll;
+                f32 accel = this->linearVelocity - prevVel;
+                prevVel = this->linearVelocity;
+                hatPV += -accel * 0x500 * strength - nodVel * 1.2f - 0.14f * hatP - 0.20f * hatPV;
+                hatP += hatPV;
+                hatRV += -rollVel * 1.2f - 0.14f * hatR - 0.20f * hatRV;
+                hatR += hatRV;
+                hatP = CLAMP(hatP, -0x1800, 0x1800);
+                hatR = CLAMP(hatR, -0x1800, 0x1800);
+                gAimHatPitch = (s16)hatP;
+                gAimHatRoll = (s16)hatR;
             }
             gAimHeadNod += (s16)((nodT - gAimHeadNod) * 0.25f);
             gAimHeadRoll += (s16)((rollT - gAimHeadRoll) * 0.25f);
