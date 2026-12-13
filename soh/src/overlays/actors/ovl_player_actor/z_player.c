@@ -12950,8 +12950,8 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
                 f32 endF = (this->skelAnime.endFrame > 1.0f) ? this->skelAnime.endFrame : 1.0f;
                 f32 ph = this->skelAnime.curFrame / endF;
                 f32 sp = CLAMP(this->linearVelocity / 6.0f, 0.0f, 1.0f);
-                nodT = strength * sp * 0x500 * sinf(ph * 4.0f * M_PI + 0.8f);
-                rollT = strength * sp * 0xA00 * sinf(ph * 2.0f * M_PI + 1.2f);
+                nodT = strength * sp * 0x2A0 * sinf(ph * 4.0f * M_PI + 0.8f);
+                rollT = strength * sp * 0x3A0 * sinf(ph * 2.0f * M_PI + 1.2f);
             }
             {
                 // Cap tail: a damped spring that lags behind the head and the speed changes, so it swings loosely
