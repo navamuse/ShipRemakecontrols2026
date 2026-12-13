@@ -12878,12 +12878,15 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
         LinkAnimationHeader* moveAnim;
         s16 relYaw = this->yaw - this->actor.shape.rot.y;
 
-        // Like the remake: no side shuffle. The legs and hips turn toward the movement direction and take normal
-        // forward strides, while the upper body keeps facing the aim direction (see gAimHipTurn).
-        if (ABS(relYaw) >= 0x6000) {
-            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_back_walk, this->modelAnimType);
-        } else {
+        // Like the remake: the pelvis keeps facing forward and the legs take wide side steps when strafing.
+        if (ABS(relYaw) <= 0x2000) {
             moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_run, this->modelAnimType);
+        } else if (ABS(relYaw) >= 0x6000) {
+            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_back_walk, this->modelAnimType);
+        } else if (relYaw > 0) {
+            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_side_walkL, this->modelAnimType);
+        } else {
+            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_side_walkR, this->modelAnimType);
         }
 
         if (this->skelAnime.animation != moveAnim || sAimMoveAnim != moveAnim) {
@@ -12898,7 +12901,7 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
             // the animation's own values keeps the axes right whatever the limb orientation is.
             static const u8 sLegLimbs[6] = { PLAYER_LIMB_R_THIGH, PLAYER_LIMB_R_SHIN, PLAYER_LIMB_R_FOOT,
                                              PLAYER_LIMB_L_THIGH, PLAYER_LIMB_L_SHIN, PLAYER_LIMB_L_FOOT };
-            static const f32 sLegGain[6] = { 0.20f, 0.12f, 0.10f, 0.20f, 0.12f, 0.10f };
+            static const f32 sLegGain[6] = { 0.35f, 0.15f, 0.10f, 0.35f, 0.15f, 0.10f };
             static f32 sLegMean[6][3];
             static LinkAnimationHeader* sLegMeanAnim = NULL;
             f32 legStrength = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimTorsoMotion"), 100) / 100.0f;
@@ -12991,7 +12994,7 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
             if (targetY != 0.0f || targetZ != 0.0f) {
                 s16 relYaw2 = this->yaw - this->actor.shape.rot.y;
                 if (ABS(relYaw2) < 0x6000) {
-                    turnT = CLAMP(relYaw2 * 0.5f, -0x2800, 0x2800);
+                    turnT = 0.0f;
                 }
             }
             gAimHipTurn += (s16)((turnT - gAimHipTurn) * 0.3f);
