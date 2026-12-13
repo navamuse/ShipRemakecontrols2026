@@ -12898,7 +12898,7 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
             // the animation's own values keeps the axes right whatever the limb orientation is.
             static const u8 sLegLimbs[6] = { PLAYER_LIMB_R_THIGH, PLAYER_LIMB_R_SHIN, PLAYER_LIMB_R_FOOT,
                                              PLAYER_LIMB_L_THIGH, PLAYER_LIMB_L_SHIN, PLAYER_LIMB_L_FOOT };
-            static const f32 sLegGain[6] = { 0.45f, 0.55f, 0.20f, 0.45f, 0.55f, 0.20f };
+            static const f32 sLegGain[6] = { 0.20f, 0.12f, 0.10f, 0.20f, 0.12f, 0.10f };
             static f32 sLegMean[6][3];
             static LinkAnimationHeader* sLegMeanAnim = NULL;
             f32 legStrength = CVarGetInteger(CVAR_ENHANCEMENT("RemakeAimTorsoMotion"), 100) / 100.0f;
@@ -12991,7 +12991,7 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
             if (targetY != 0.0f || targetZ != 0.0f) {
                 s16 relYaw2 = this->yaw - this->actor.shape.rot.y;
                 if (ABS(relYaw2) < 0x6000) {
-                    turnT = relYaw2 * 0.65f;
+                    turnT = CLAMP(relYaw2 * 0.5f, -0x2800, 0x2800);
                 }
             }
             gAimHipTurn += (s16)((turnT - gAimHipTurn) * 0.3f);
