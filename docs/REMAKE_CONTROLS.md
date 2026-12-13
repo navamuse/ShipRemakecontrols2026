@@ -62,6 +62,22 @@ Changing the mode re-applies the gamepad bindings by itself.
 - **Remake Text Language**: English by default; Español changes the texts added by the mod (item names, action
   prompts and hints). The game's own text is not affected.
 
+## What's new in v0.2: Third-Person Aiming (experimental)
+
+Off by default. Turn it on in **Enhancements → Items → Third-Person Aiming (Experimental)** (open the menu with Esc).
+
+- Works with the bow, slingshot, boomerang, hookshot and longshot: the camera sits over Link's shoulder and shows him
+  almost whole, like the remake, instead of the first-person view.
+- Arrows and seeds fly through the crosshair. The hookshot and longshot keep their own reticle.
+- Link walks while aiming with the game's run, side-step and back-step animations, plus extra torso, hip, head and cap
+  movement.
+- Sliders (Enhancements → Items): **Aiming Crosshair Color** and **Size**, **Aiming Camera Distance / Side / Height**,
+  **Aiming Torso Movement** (0 keeps Link stiff) and **Aiming Weapon Tilt** (how much the weapon tilts up and down).
+- **Sprint** (swimming, climbing and the run after a roll) is a little faster: +40% instead of +30%.
+- Z-targeting while aiming keeps the original third-person targeting camera.
+- Known limits: the leg animations come from the 1998 game, so they are only an approximation of the remake's.
+  The remake's own crosshair style (small white cross with the ammo count) is not added yet.
+
 ## Full list of changes
 
 **Controls**
@@ -191,6 +207,22 @@ Al cambiar el modo se reaplican solos los botones del mando.
   (su botón es fijo).
 - **Remake Text Language**: inglés por defecto; Español cambia los textos que añade el mod (nombres de objetos, avisos
   de acciones y ayudas). El texto del propio juego no cambia.
+
+## Novedades de la v0.2: apuntado en tercera persona (experimental)
+
+Viene desactivado. Actívalo en **Enhancements → Items → Third-Person Aiming (Experimental)** (el menú se abre con Esc).
+
+- Funciona con el arco, la honda, el bumerán, el gancho y el gancho largo: la cámara queda sobre el hombro de Link y lo
+  muestra casi entero, como en el remake, en lugar de la primera persona.
+- Las flechas y semillas salen por la cruz de mira. El gancho y el gancho largo conservan su propia mira.
+- Link camina mientras apunta con las animaciones de correr, paso lateral y retroceso del juego, más movimiento extra de
+  torso, cadera, cabeza y gorro.
+- Barras (Enhancements → Items): **Aiming Crosshair Color** y **Size**, **Aiming Camera Distance / Side / Height**,
+  **Aiming Torso Movement** (0 deja a Link tieso) y **Aiming Weapon Tilt** (cuánto se inclina el arma arriba y abajo).
+- El **Sprint** (nadar, trepar y correr tras la voltereta) es un poco más rápido: +40 % en lugar de +30 %.
+- Al apuntar con Z (fijar objetivo) se mantiene la cámara de fijado original en tercera persona.
+- Límites conocidos: las animaciones de piernas son las del juego de 1998, así que solo se parecen a las del remake.
+  Aún no se añade la cruz propia del remake (cruz blanca pequeña con la munición).
 
 ## Lista completa de cambios
 
