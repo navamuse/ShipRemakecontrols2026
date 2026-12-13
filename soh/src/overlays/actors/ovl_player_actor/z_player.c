@@ -12856,6 +12856,7 @@ s16 gAimHatPitch = 0;
 s16 gAimHatRoll = 0;
 s16 gAimHipY = 0;
 s16 gAimHipZ = 0;
+s16 gAimHipTurn = 0;
 
 void Player_Action_8084B1D8(Player* this, PlayState* play) {
     if (this->stateFlags1 & PLAYER_STATE1_IN_WATER) {
@@ -12877,14 +12878,12 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
         LinkAnimationHeader* moveAnim;
         s16 relYaw = this->yaw - this->actor.shape.rot.y;
 
-        if (ABS(relYaw) <= 0x2000) {
-            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_run, this->modelAnimType);
-        } else if (ABS(relYaw) >= 0x6000) {
+        // Like the remake: no side shuffle. The legs and hips turn toward the movement direction and take normal
+        // forward strides, while the upper body keeps facing the aim direction (see gAimHipTurn).
+        if (ABS(relYaw) >= 0x6000) {
             moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_back_walk, this->modelAnimType);
-        } else if (relYaw > 0) {
-            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_side_walkL, this->modelAnimType);
         } else {
-            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_side_walkR, this->modelAnimType);
+            moveAnim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_run, this->modelAnimType);
         }
 
         if (this->skelAnime.animation != moveAnim || sAimMoveAnim != moveAnim) {
@@ -12986,6 +12985,16 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
             }
             gAimHipY += (s16)((hipY - gAimHipY) * 0.35f);
             gAimHipZ += (s16)((hipZ - gAimHipZ) * 0.35f);
+        }
+        {
+            f32 turnT = 0.0f;
+            if (targetY != 0.0f || targetZ != 0.0f) {
+                s16 relYaw2 = this->yaw - this->actor.shape.rot.y;
+                if (ABS(relYaw2) < 0x6000) {
+                    turnT = relYaw2 * 0.65f;
+                }
+            }
+            gAimHipTurn += (s16)((turnT - gAimHipTurn) * 0.3f);
         }
         gAimSwayY += (s16)((targetY - gAimSwayY) * 0.35f);
         gAimSwayZ += (s16)((targetZ - gAimSwayZ) * 0.35f);

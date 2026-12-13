@@ -23,6 +23,7 @@ extern s16 gAimHatPitch;
 extern s16 gAimHatRoll;
 extern s16 gAimHipY;
 extern s16 gAimHipZ;
+extern s16 gAimHipTurn;
 
 typedef struct {
     /* 0x00 */ u8 flag;
@@ -1379,8 +1380,8 @@ s32 Player_OverrideLimbDrawGameplayCommon(PlayState* play, s32 limbIndex, Gfx** 
             }
             // Third-person aiming torso motion
             if ((this == GET_PLAYER(play)) && ((u32)(play->gameplayFrames - gAimSwayFrame) <= 2) &&
-                (gAimSwayY != 0 || gAimSwayZ != 0)) {
-                Matrix_RotateY(gAimSwayY * (M_PI / 0x8000), MTXMODE_APPLY);
+                (gAimSwayY != 0 || gAimSwayZ != 0 || gAimHipTurn != 0)) {
+                Matrix_RotateY((gAimSwayY - gAimHipTurn) * (M_PI / 0x8000), MTXMODE_APPLY);
                 Matrix_RotateZ(gAimSwayZ * (M_PI / 0x8000), MTXMODE_APPLY);
             }
         } else if (limbIndex == PLAYER_LIMB_L_THIGH) {
@@ -1461,7 +1462,7 @@ s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx**
 
         } else if (limbIndex == PLAYER_LIMB_WAIST) {
             if ((this == GET_PLAYER(play)) && ((u32)(play->gameplayFrames - gAimSwayFrame) <= 2)) {
-                rot->y += gAimHipY;
+                rot->y += gAimHipY + gAimHipTurn;
                 rot->z += gAimHipZ;
             }
 
